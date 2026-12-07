@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NAS100 Strategy Replication · FearGreedFlow</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23000%27/%3E%3Cpath d=%27M5 24l6-6 5 3 11-12%27 fill=%27none%27 stroke=%27%2322c3ab%27 stroke-width=%273%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="bt-workspace">
+  <header class="bt-heading">
+    <div>
+      <div class="bt-eyebrow"><span class="bt-pro">Replication</span> NAS100 · M5 signals · Jan 2020 to Nov 2026</div>
+      <h1>Does “the strategy I couldn’t break” hold up?</h1>
+      <p>Every rule from the viewer’s PDF, rebuilt in Python and re-tested on independent NAS100 minute data, shown beside the numbers the video claimed. 1R is the initial stop distance (the video risks $200 per trade).</p>
+    </div>
+    <div class="bt-heading-actions">
+      <div class="verdict-pill" id="verdict-pill" aria-live="polite">Loading…</div>
+      <span class="bt-engine-status" id="engine-status"></span>
+    </div>
+  </header>
+  <div class="bt-notice" id="notice"></div>
+
+  <div class="bt-layout">
+    <aside class="bt-controls" aria-label="Run a variant">
+      <form class="bt-panel" id="variant-form" autocomplete="off">
+        <div class="bt-panel-title"><h2>Run a variant</h2><span>same data, your rules</span></div>
+        <div class="bt-group-label">Signal</div>
+        <div class="bt-grid2">
+          <label class="bt-field">EMA length<input name="ema" type="number" min="2" max="200" step="1"></label>
+          <label class="bt-field">Breakout bars<input name="breakout" type="number" min="2" max="100" step="1"></label>
+          <label class="bt-field">ER period<input name="er_period" type="number" min="2" max="200" step="1"></label>
+          <label class="bt-field">ER above<input name="er_min" type="number" min="0" max="0.99" step="any"></label>
+        </div>
+        <div class="bt-group-label">Stops (× ATR)</div>
+        <div class="bt-grid2">
+          <label class="bt-field">ATR period<input name="atr_period" type="number" min="2" max="200" step="1"></label>
+          <label class="bt-field">Initial stop<input name="stop_atr" type="number" min="0.2" max="20" step="any"></label>
+          <label class="bt-field">Trail (0 = off)<input name="trail_atr" type="number" min="0" max="20" step="any"></label>
+          <label class="bt-field">Breakeven at R (0 = off)<input name="breakeven_r" type="number" min="0" max="20" step="any"></label>
+        </div>
+        <div class="bt-group-label">Noise band</div>
+        <div class="bt-grid2">
+          <label class="bt-field">Lookback sessions<input name="noise_lookback" type="number" min="2" max="60" step="1"></label>
+          <label class="bt-field">Width ×<input name="noise_width" type="number" min="0.1" max="5" step="any"></label>
+        </div>
+        <div class="bt-group-label">Window and costs</div>
+        <div class="bt-grid2">
+          <label class="bt-field">Entries from<input name="window_start" type="time" min="09:35" max="15:50" step="300"></label>
+          <label class="bt-field">Entries until<input name="window_end" type="time" min="09:35" max="15:50" step="300"></label>
+          <label class="bt-field">Spread (pts, −1 = measured)<input name="spread" type="number" min="-1" max="50" step="any"></label>
+          <label class="bt-field">Slippage per fill (pts)<input name="slippage" type="number" min="0" max="50" step="any"></label>
+        </div>
+        <div class="bt-group-label">Filters</div>
+        <label class="bt-check"><input type="checkbox" name="use_noise"> Noise band (close outside it)</label>
+        <label class="bt-check"><input type="checkbox" name="use_er"> Efficiency ratio filter</label>
+        <label class="bt-check"><input type="checkbox" name="use_ema"> EMA trend filter</label>
+        <div class="bt-run-actions">
+          <button type="submit" class="bt-button bt-primary" id="run-btn">Run variant</button>
+          <button type="button" class="bt-button" id="reset-btn">Reset to video rules</button>
+        </div>
+        <div class="bt-status" id="run-status" role="status">Variants appear on the Verdict tab as a blue line and column.</div>
+      </form>
+      <section class="bt-panel" aria-label="Dataset">
+        <div class="bt-panel-title"><h2>Data</h2><span id="data-span"></span></div>
+        <div class="bt-dataset" id="dataset"></div>
+      </section>
+    </aside>
+
+    <section class="bt-results">
+      <nav class="bt-tabs" role="tablist" aria-label="Sections">
+        <button role="tab" class="active" aria-selected="true" data-tab="verdict">Verdict</button>
+        <button role="tab" aria-selected="false" data-tab="robust">Robustness</button>
+        <button role="tab" aria-selected="false" data-tab="luck">Luck tests</button>
+        <button role="tab" aria-selected="false" data-tab="trades">Trades</button>
+        <button role="tab" aria-selected="false" data-tab="rules">Rules and data</button>
+      </nav>
+
+      <!-- VERDICT -->
+      <div role="tabpanel" id="tab-verdict">
+        <div class="bt-metrics" id="metrics"></div>
+        <section class="bt-panel bt-callout" id="bottom-line"></section>
+        <section class="bt-panel">
+          <div class="bt-panel-title"><h2>Claim by claim</h2><span>video / PDF claim vs our independent re-run</span></div>
+          <div class="bt-table-wrap"><table id="checks"><thead><tr><th>Claim</th><th>Video claimed</th><th>Our result</th><th>Status</th></tr></thead><tbody></tbody></table></div>
+          <p class="bt-help">Confirmed: same sign and at least 60% of the claimed size. Partial: same sign, smaller. Failed: the claim did not hold on our data.</p>
+        </section>
+        <section class="bt-panel">
+          <div class="bt-panel-title"><h2>Equity curve, cumulative R</h2><span id="eq-sub"></span></div>
+          <div class="legend" id="eq-legend"></div>
+          <div class="bt-chart tall"><canvas id="eq-chart" aria-label="Cumulative R by trade exit date"></canvas></div>
+          <p class="bt-help">Each point is a closed trade. Shaded bands: 2020–2023 selection years, 2024–2025 validation years, 2026 out of sample (the viewer never optimised on it). Feb–Jul 2023 is mostly flat because our data source is missing hours on those days, so they are not traded.</p>
+        </section>
+        <div class="grid2">
+          <section class="bt-panel">
+            <div class="bt-panel-title"><h2>Results by period</h2><span>ours vs video</span></div>
+            <div class="bt-table-wrap"><table id="periods"></table></div>
+          </section>
+          <section class="bt-panel">
+            <div class="bt-panel-title"><h2>Net R by year</h2><span>trail vs plain 15:55 exit</span></div>
+            <div class="legend" id="yr-legend"></div>
+            <div class="bt-chart short"><canvas id="yr-chart" aria-label="Net R per calendar year"></canvas></div>
+          </section>
+        </div>
+      </div>
+
+      <!-- ROBUSTNESS -->
+      <div role="tabpanel" id="tab-robust" hidden>
+        <section class="bt-panel">
+          <div class="bt-panel-title"><h2>The 243-setting neighbourhood</h2><span id="nb-sub"></span></div>
+          <p class="bt-help" style="margin:0 0 12px">Every combination of EMA 12/16/20 × breakout 6/8/10 × ER 0.30/0.40/0.50 × initial stop 1.5/2/2.5 ATR × trail 3/3.5/4 ATR. Each tile is a full backtest; the number is net R. The outlined tile is the video’s setting.</p>
+          <div class="bt-filters" style="margin-bottom:12px">
+            <div class="seg" id="nb-seg" role="group" aria-label="Period">
+              <button type="button" data-k="sel" class="active">2020–2023</button><button type="button" data-k="val">2024–2025</button><button type="button" data-k="oos">2026</button><button type="button" data-k="y2025">2025 only</button>
+            </div>
+          </div>
+          <div class="heat-wrap" id="nb-grid"></div>
+          <div class="chips" id="nb-chips"></div>
+        </section>
+        <div id="families"></div>
+      </div>
+
+      <!-- LUCK -->
+      <div role="tabpanel" id="tab-luck" hidden>
+        <section class="bt-panel">
+          <div class="bt-panel-title"><h2>Same rules, random direction</h2><span>200 seeded runs, 2020–2025</span></div>
+          <p class="bt-help" style="margin:0 0 12px">At every qualifying signal a coin decides long or short; stops, exits and timing stay the same. If the direction adds nothing, the real strategy would sit in the middle of this pile.</p>
+          <div class="legend"><span><i class="box" style="background:#4a4a4a"></i>Random-direction runs</span><span><i style="background:var(--accent)"></i>The strategy</span><span><i class="dash" style="color:var(--text-soft)"></i>Video’s random median</span></div>
+          <div class="bt-chart"><canvas id="rnd-chart" aria-label="Histogram of random-direction results"></canvas></div>
+          <div class="chips" id="rnd-chips"></div>
+        </section>
+        <div class="grid2">
+          <section class="bt-panel">
+            <div class="bt-panel-title"><h2>Weekly bootstrap</h2><span id="bs-sub"></span></div>
+            <p class="bt-help" style="margin:0">Weeks of trades are resampled with replacement 10,000 times. The bars show the 95% range of the average R per trade.</p>
+            <div class="interval" id="bs-interval"></div>
+          </section>
+          <section class="bt-panel">
+            <div class="bt-panel-title"><h2>How fragile is it?</h2><span>2020–2025</span></div>
+            <div class="bt-metrics" id="fragile" style="grid-template-columns:repeat(2,minmax(0,1fr))"></div>
+          </section>
+        </div>
+        <section class="bt-panel">
+          <div class="bt-panel-title"><h2>Distribution of trade results</h2><span>all trades, R per trade</span></div>
+          <div class="bt-chart short"><canvas id="rhist-chart" aria-label="Histogram of R per trade"></canvas></div>
+          <p class="bt-help" id="rhist-help"></p>
+        </section>
+      </div>
+
+      <!-- TRADES -->
+      <div role="tabpanel" id="tab-trades" hidden>
+        <section class="bt-panel">
+          <div class="bt-panel-title"><h2 id="day-title">Session chart</h2><span id="day-sub">pick a trade below</span></div>
+          <div class="legend"><span><i class="box" style="background:var(--up)"></i>Up candle</span><span><i class="box" style="background:var(--down)"></i>Down candle</span><span><i style="background:var(--price-line)"></i>EMA 16</span><span><i class="box" style="background:color-mix(in srgb,var(--accent) 25%,transparent)"></i>Noise band (inside = no trade)</span><span><i class="dash" style="color:var(--down)"></i>Initial stop</span><span><i class="box" style="background:var(--fg-line);border-radius:50%"></i>Entry</span><span><i class="box" style="background:var(--text);border-radius:50%"></i>Exit</span></div>
+          <div class="bt-chart tall"><canvas id="day-chart" aria-label="Five-minute candles for the selected session"></canvas></div>
+          <p class="bt-help">Bid M5 candles labelled by their close time, New York. The entry fills at the first quote after the signal candle closes, plus spread and 0.25 pt slippage.</p>
+        </section>
+        <section class="bt-panel">
+          <div class="bt-panel-title"><h2>All trades <span class="bt-soft" id="trade-count" style="font-weight:400;font-size:12px"></span></h2>
+            <div class="bt-filters">
+              <select id="f-year" aria-label="Year"></select>
+              <select id="f-side" aria-label="Side"><option value="">Long and short</option><option>Long</option><option>Short</option></select>
+              <select id="f-res" aria-label="Result"><option value="">Wins and losses</option><option value="w">Wins</option><option value="l">Losses</option></select>
+            </div>
+          </div>
+          <div class="bt-table-wrap"><table id="trades"><thead><tr><th>Entry (NY)</th><th>Exit</th><th>Side</th><th class="r">Entry px</th><th class="r">Exit px</th><th class="r">Stop dist</th><th class="r">Result</th><th>Exit reason</th></tr></thead><tbody></tbody></table></div>
+          <div class="bt-pagination"><button class="bt-button" id="pg-prev" type="button">Previous</button><span id="pg-info"></span><button class="bt-button" id="pg-next" type="button">Next</button></div>
+        </section>
+      </div>
+
+      <!-- RULES -->
+      <div role="tabpanel" id="tab-rules" hidden>
+        <section class="bt-panel">
+          <div class="bt-panel-title"><h2>The exact rules we tested</h2><span>from the viewer’s PDF</span></div>
+          <dl class="rules">
+            <dt>Candles</dt><dd>Completed 5-minute <b>bid</b> candles, overnight history included in every indicator.</dd>
+            <dt>Long signal</dt><dd>All five: close above EMA16 · EMA16 above its value 3 bars earlier · close above the prior 8-bar high (signal candle excluded) · ER20 strictly above 0.40 · close above the upper noise boundary. Shorts mirror it, still needing ER20 &gt; 0.40.</dd>
+            <dt>ER20</dt><dd>|net change over 20 bars| ÷ sum of the 20 absolute close-to-close changes.</dd>
+            <dt>Noise band</dt><dd>m = average |move from the 09:30 open to the signal’s clock time| over the previous 14 full sessions. Upper = max(O, P) × (1 + m), lower = min(O, P) × (1 − m), with O today’s 09:30 open and P the previous full session’s 16:00 close.</dd>
+            <dt>Entry</dt><dd>Market order at the first quote after the signal candle, 09:40 inclusive to 15:00 exclusive, New York. Skipped if no quote within 60 s, if the candle is incomplete, or if history is missing.</dd>
+            <dt>Initial stop</dt><dd>2 × ATR14 (simple average of true range) from the fill.</dd>
+            <dt>Trail</dt><dd>3.5 × current ATR14 behind the best bid since entry, updated at each M5 close, only tightens. Long stops fill on the bid, short stops on the ask.</dd>
+            <dt>Exit</dt><dd>Stop, or the first quote from 15:55 New York. No take profit, no breakeven.</dd>
+            <dt>Position</dt><dd>One at a time. After a trade, wait for an M5 close inside the band while flat (or a new day) before the next one. No daily cap.</dd>
+            <dt>Calendar</dt><dd>Full NYSE sessions only: weekends, holidays and early closes excluded.</dd>
+          </dl>
+        </section>
+        <section class="bt-panel">
+          <div class="bt-panel-title"><h2>Data, and what differs from the video</h2><span id="rules-data-sub"></span></div>
+          <ul class="list" id="data-notes"></ul>
+        </section>
+        <section class="bt-panel">
+          <div class="bt-panel-title"><h2>Measured bid/ask spread through the day</h2><span>median, one month of ticks per year</span></div>
+          <div class="legend" id="sp-legend"></div>
+          <div class="bt-chart short"><canvas id="sp-chart" aria-label="Median spread by time of day"></canvas></div>
+          <p class="bt-help">Our minute bars are bid-only, so the ask is the bid plus this profile for the trade’s year and 5-minute slot. The first hour after the open is often more than twice as wide as midday, which matters because entries start at 09:40.</p>
+        </section>
+      </div>
+    </section>
+  </div>
+</main>
+<script src="chart.umd.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

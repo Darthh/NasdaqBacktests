@@ -1,0 +1,17 @@
+# Market data is downloaded locally (python fetch_data.py) and never committed
+data/*.pkl
+data/raw/
+
+# Source video and PDF screenshots belong to their authors
+*.mp4
+pg*.png
+
+# Local tooling
+__pycache__/
+*.pyc
+.claude/
+.impeccable/
+.venv/
+.env
+.env.*
+.playwright-mcp/
