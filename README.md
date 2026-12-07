@@ -108,7 +108,7 @@ The idea draws on three papers cited by the viewer: Zarattini, Aziz & Barbon’s
 ## How a backtest runs
 
 ```mermaid
-flowchart LR
+flowchart TB
     HD["HistData.com<br/>NSXUSD M1 bid bars + ticks"] -->|"fetch_data.py"| M1["data/nas100_m1.pkl<br/>New York time"]
     HD -->|"fetch_spreads.py"| SP["data/spread_samples.json<br/>spread per 5-min slot"]
     M1 --> PREP["backtest.prepare()<br/>M5 candles · full sessions · noise matrix"]
