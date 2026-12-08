@@ -8,9 +8,11 @@ from __future__ import annotations
 
 import json
 import mimetypes
+import socket
 import sys
 import threading
 import webbrowser
+from argparse import ArgumentParser
 from dataclasses import asdict, fields, replace
 from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -159,7 +161,16 @@ class Handler(BaseHTTPRequestHandler):
 NO_DATA = "No market data yet: run  python fetch_data.py  then restart the app."
 
 
-def main(port: int = 8765) -> None:
+class DashboardServer(ThreadingHTTPServer):
+    def server_bind(self) -> None:
+        if sys.platform == "win32":
+            # Windows address reuse can let two dashboard processes bind the same port.
+            self.allow_reuse_address = False
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
+def main(port: int = 8765, *, scan_ports: bool = True, open_browser: bool = True) -> None:
     has_data = bt.M1_FILE.exists()
     stale = RESULTS.exists() and RESULTS.stat().st_mtime < (ROOT / "backtest.py").stat().st_mtime
     if has_data and (not RESULTS.exists() or stale):
@@ -169,23 +180,37 @@ def main(port: int = 8765) -> None:
         sys.exit("No results and no market data. Run  python fetch_data.py  first.")
     elif not has_data:
         print("Showing the committed results. Variant runs and session charts need  python fetch_data.py")
-    for p in range(port, port + 20):
+    last_port = min(port + 19, 65535) if scan_ports else port
+    for p in range(port, last_port + 1):
         try:
-            srv = ThreadingHTTPServer(("127.0.0.1", p), Handler)
+            srv = DashboardServer(("127.0.0.1", p), Handler)
             break
         except OSError:
             continue
     else:
-        sys.exit("no free port between 8765 and 8784")
+        if last_port == port:
+            sys.exit(f"Could not listen on 127.0.0.1:{port}. Choose another port.")
+        sys.exit(f"No free port between {port} and {last_port}.")
     url = f"http://127.0.0.1:{srv.server_port}"
     print(f"Dashboard: {url}   (Ctrl+C to stop)")
-    if "--no-browser" not in sys.argv:
+    if open_browser:
         threading.Timer(0.5, webbrowser.open, args=(url,)).start()
-    try:
-        srv.serve_forever()
-    except KeyboardInterrupt:
-        pass
+    with srv:
+        try:
+            srv.serve_forever()
+        except KeyboardInterrupt:
+            pass
 
 
 if __name__ == "__main__":
-    main()
+    parser = ArgumentParser(description="Run the NasdaqBacktests dashboard on localhost.")
+    parser.add_argument("--port", type=int, help="Listen on this port. By default, try ports 8765 through 8784.")
+    parser.add_argument("--no-browser", action="store_true", help="Skip opening a browser.")
+    args = parser.parse_args()
+    if args.port is not None and not 1 <= args.port <= 65535:
+        parser.error("--port must be between 1 and 65535")
+    main(
+        port=args.port if args.port is not None else 8765,
+        scan_ports=args.port is None,
+        open_browser=not args.no_browser,
+    )
