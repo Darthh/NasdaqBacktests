@@ -323,14 +323,16 @@ The dashboard opens with the committed results. Variant runs and session charts 
 ### Reproduce everything
 
 ```sh
-python fetch_data.py      # minute bars, 2019 → latest published month
-python fetch_spreads.py   # optional: re-measure spreads (about 350 MB of ticks, deleted after use)
+python fetch_data.py      # use the default download window
+python fetch_spreads.py   # optional: fill in missing spread profiles
 python test_backtest.py   # self-check
 python verify.py          # 483 backtests, about 15 s on 12 processes
 python app.py
 ```
 
-`fetch_data.py 2026 12` sets the last year and month to request; the current month is skipped until HistData publishes it. After `backtest.py` changes, `app.py` re-runs the verification suite automatically when data is present.
+The default is equivalent to `python fetch_data.py 2026 12`. It requests yearly archives from 2019 through 2025 and monthly archives for January through December 2026. The year and month arguments set the last archive to request. Check the printed date range and any `skip` messages before comparing results. A skipped archive may be unpublished or may have failed to download or parse.
+
+The repository includes the spread profiles used in the published results. `fetch_spreads.py` only downloads months missing from `data/spread_samples.json`. After `backtest.py` changes, `app.py` re-runs the verification suite automatically when data is present.
 
 ## Commands
 
@@ -338,7 +340,7 @@ python app.py
 | --- | --- |
 | `python app.py` | Start the dashboard on 127.0.0.1:8765 (the next free port up to 8784). `--no-browser` skips opening a browser. |
 | `python fetch_data.py [year] [month]` | Download HistData M1 bid bars into `data/raw/` and build `data/nas100_m1.pkl`. |
-| `python fetch_spreads.py` | Measure spread profiles from one month of ticks per year; zips are deleted after use. |
+| `python fetch_spreads.py` | Measure missing yearly spread profiles from tick data, then delete the downloaded tick archives. |
 | `python verify.py` | Run the full suite and write `results/results.json`; prints each claim’s status. |
 | `python test_backtest.py` | Re-derive 25 random trades with separate code; check entry window, sessions, no overlaps, 15:55 exits and loss bounds. |
 | `python backtest.py` | Run the base strategy and print the four headline periods. |
@@ -349,7 +351,7 @@ python app.py
 | --- | --- |
 | `No results and no market data` | Run `python fetch_data.py`, then `python app.py`. |
 | Variant run or session chart says “No market data yet” | The dashboard is showing committed results; download data with `fetch_data.py`. |
-| `skip 2026-12: ... not a zip` | That month is not published yet. Earlier months still load. |
+| `skip 2026-12: ... not a zip` | The server did not return a valid archive. Check whether HistData has published that month and retry a failed download. Earlier archives can still load. |
 | `... is not a full NYSE session in the data` | The date is a weekend, holiday or early close, or falls outside the data. |
 | Port 8765 is busy | The app tries ports up to 8784 and prints the one it used. |
 | Results look stale after editing `backtest.py` | Restart `app.py` (it re-runs the suite when data is present) or run `python verify.py`. |
