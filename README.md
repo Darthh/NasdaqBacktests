@@ -165,6 +165,8 @@ flowchart TB
 
 ## Results in detail
 
+Every figure in this section is read from the committed [`results/results.json`](results/results.json), so it can be checked without downloading market data. The video’s numbers sit under `claims`, ours under `base`, `robustness`, `neighborhood`, `random` and `bootstrap`. For example, `python -c "import json; print(json.load(open('results/results.json', encoding='utf-8'))['neighborhood']['summary'])"` prints the neighbourhood counts and weakest settings quoted below.
+
 ### By period
 
 | Period | Trades (ours / video) | Net R | PF | Max DD |
