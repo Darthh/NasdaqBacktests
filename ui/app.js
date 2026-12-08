@@ -89,10 +89,10 @@ function renderHeader() {
   $('#engine-status').textContent = `${runs} backtests · ${R.meta.runtime_s}s · generated ${R.meta.generated}`;
   const ex = R.meta.excluded_days;
   const lastBar = R.meta.last_bar.slice(0, 10);
-  $('#notice').innerHTML = `Independent data: <strong>HistData NAS100 CFD one-minute bid bars</strong> (the viewer used FTMO quotes, the YouTuber used Nasdaq futures). Ask = bid + a spread profile measured from HistData’s own ticks. `
-    + `Data ends <strong>${niceDate(lastBar)}</strong>, so 2026 stops before the video’s 25 Nov. <strong>${ex['2023']} sessions in 2023</strong> are not traded because the source is missing hours on those days. Research only, not financial advice.`;
-  $('#data-span').textContent = `${R.meta.first_bar.slice(0, 4)}–${lastBar.slice(0, 4)}`;
   const totalEx = Object.values(ex).reduce((a, b) => a + b, 0);
+  $('#notice').innerHTML = `Independent data: <strong>HistData NAS100 CFD one-minute bid bars</strong> (the viewer used FTMO quotes, the YouTuber used Nasdaq futures). Ask = bid + a spread profile measured from HistData’s own ticks. `
+    + `Data ends <strong>${niceDate(lastBar)}</strong>, so 2026 stops before the video’s 25 Nov. <strong>${totalEx} sessions</strong> are not traded because the source is missing hours on those days, most of them in Feb to Jul 2023. Research only, not financial advice.`;
+  $('#data-span').textContent = `${R.meta.first_bar.slice(0, 4)}–${lastBar.slice(0, 4)}`;
   $('#dataset').innerHTML = `<strong>NSXUSD · M1 bid <span>HistData.com</span></strong>
     <small>${niceDate(R.meta.first_bar)} → ${niceDate(lastBar)}, New York time</small>
     <small>${totalEx} sessions skipped for data gaps (${Object.entries(ex).filter(([, v]) => v).map(([y, v]) => `${y}: ${v}`).join(', ')})</small>
@@ -148,7 +148,7 @@ function renderMetrics() {
     metricTile('Net result 2020–2025', fmtR(P.dev.net_r), cls(P.dev.net_r), `Video ${fmtR(V.dev.net_r)}`),
     metricTile('Profit factor 2020–2025', fmt(P.dev.pf), '', `Video ${fmt(V.dev.pf)}`),
     metricTile('Max drawdown 2020–2025', fmt(P.dev.max_dd, 1) + 'R', '', `Video ${fmt(V.dev.max_dd, 1)}R · marked at minute closes`),
-    metricTile('Trades 2020–2025', P.dev.trades.toLocaleString(), '', `Video ${V.dev.trades} · ${R.meta.excluded_days['2023']} gap days skipped`),
+    metricTile('Trades 2020–2025', P.dev.trades.toLocaleString(), '', `Video ${V.dev.trades} · ${Object.values(R.meta.excluded_days).reduce((a, b) => a + b, 0)} gap days skipped`),
     metricTile('Win rate', pct(P.dev.win_rate), '', `Video 39.0% · avg win ${fmt(P.dev.avg_win)}R / loss ${fmt(P.dev.avg_loss)}R`),
     metricTile('2026 out of sample', fmtR(P.oos.net_r), cls(P.oos.net_r), `Video ${fmtR(V.oos.net_r)} · PF ${fmt(P.oos.pf)} vs ${fmt(V.oos.pf)}`),
   ].join('');
@@ -165,10 +165,10 @@ function renderBottomLine() {
   const perTrade = P.dev.net_r / P.dev.trades, perTradeV = V.dev.net_r / V.dev.trades;
   const items = [
     `<strong>Profitable in every period we can test:</strong> ${fmtR(P.sel.net_r)} in 2020–2023, ${fmtR(P.val.net_r)} in 2024–2025 and ${fmtR(P.oos.net_r)} in 2026 so far (profit factors ${fmt(P.sel.pf)}, ${fmt(P.val.pf)}, ${fmt(P.oos.pf)}). Per trade that is ${fmtR(perTrade, 3)} against the video’s ${fmtR(perTradeV, 3)}.`,
-    `<strong>The robustness claims hold:</strong> ${nb.profitable_sel} of 243 neighbouring settings were profitable in 2020–2023 and ${nb.profitable_val} of 243 in 2024–2025; ${rnd.n_ge} of ${rnd.n} random-direction runs matched the strategy (the PDF also found ${R.claims.random.n_ge} of ${R.claims.random.n}).`,
+    `<strong>The robustness claims hold:</strong> ${nb.profitable_sel} of 243 neighbouring settings were profitable in 2020–2023 and ${nb.profitable_val} of 243 in 2024–2025; ${rnd.n_ge} of ${rnd.n} random-direction runs matched the strategy (the PDF found ${R.claims.random.n_ge} of ${R.claims.random.n}).`,
     `<strong>But it is fragile:</strong> without its best ${x.top5_count} trades (5%), 2020–2025 goes from ${fmtR(P.dev.net_r)} to ${fmtR(x.without_top5)}. Expect dry spells: ${x.loss_streak} losses in a row (${niceDate(x.loss_streak_from)} to ${niceDate(x.loss_streak_to)}) and ${x.dd_days} days without a new equity high.`,
     `<strong>The ATR trail is not the best exit in-sample:</strong> a plain 2-ATR stop held to 15:55 made ${fmtR(plain.dev.net_r)} against ${fmtR(P.dev.net_r)} for 2020–2025, which the PDF itself admits, though the trail did better in 2026 (${fmtR(P.oos.net_r)} vs ${fmtR(plain.oos.net_r)}).`,
-    `<strong>Costs bite at the open:</strong> the measured spread is about 3.4 pts until 10:30 in most years, and at 1 pt of slippage per fill 2020–2025 falls to ${fmtR(slip1.net_r)} (PF ${fmt(slip1.pf)}).`,
+    `<strong>Costs still matter:</strong> at 1 pt of slippage per fill, 2020–2025 falls to ${fmtR(slip1.net_r)} (PF ${fmt(slip1.pf)}).`,
   ];
   $('#bottom-line').innerHTML = `<div class="bt-kicker">Bottom line</div><h2>${esc(head)}</h2><ul>${items.map(i => `<li>${i}</li>`).join('')}</ul>`;
 }
@@ -221,8 +221,7 @@ function renderVerdictCharts() {
           { from: toMs('2020-01-01 00:00'), to: toMs('2024-01-01 00:00'), color: alpha('#ffffff', 0.015), label: 'SELECTION 2020–23' },
           { from: toMs('2024-01-01 00:00'), to: toMs('2026-01-01 00:00'), color: alpha('#ffffff', 0.035), label: 'VALIDATION 2024–25' },
           { from: toMs('2026-01-01 00:00'), to: end, color: alpha(C.accent, 0.07), label: 'OUT OF SAMPLE', labelColor: C.accent },
-          { from: toMs('2023-02-21 00:00'), to: toMs('2023-07-29 00:00'), color: alpha(C.warn, 0.08), label: 'data gap', labelColor: C.warn, labelY: 30 },
-        ] },
+          { from: toMs('2023-02-21 00:00'), to: toMs('2023-07-29 00:00'), color: alpha(C.warn, 0.08), label: 'data gap', labelColor: C.warn, labelY: 30 },        ] },
         tooltip: { callbacks: {
           title: items => niceDate(new Date(items[0].parsed.x).toISOString()),
           label: it => `${it.raw.label || it.dataset.label}: ${fmtR(it.parsed.y)}`,
@@ -355,7 +354,7 @@ function renderLuck() {
   $('#fragile').innerHTML = [
     metricTile(`Without the best ${x.top5_count} trades (5%)`, fmtR(x.without_top5), cls(x.without_top5), `With them ${fmtR(R.base.periods.dev.net_r)} · YouTuber’s futures re-test: ${fmtR(Y.without_top5, 0)}`),
     metricTile('Longest losing streak', `${x.loss_streak} trades`, '', `${niceDate(x.loss_streak_from)} to ${niceDate(x.loss_streak_to)} · YouTuber: ${Y.loss_streak}`),
-    metricTile('Longest wait for a new high', `${x.dd_days} days`, '', `${niceDate(x.dd_from)} to ${niceDate(x.dd_to)} (spans the 2023 data gap) · YouTuber: ${Y.dd_days}`),
+    metricTile('Longest wait for a new high', `${x.dd_days} days`, '', `${niceDate(x.dd_from)} to ${niceDate(x.dd_to)} · YouTuber: ${Y.dd_days}`),
     metricTile('How trades end', `${ex.trail ?? 0} / ${ex.stop ?? 0} / ${ex.time ?? 0}`, '', 'trailing stop / initial stop / 15:55 exit, all years'),
   ].join('');
 
@@ -469,10 +468,11 @@ function renderRules() {
   $('#rules-data-sub').textContent = `${niceDate(m.first_bar)} → ${niceDate(m.last_bar)}`;
   const months = Object.keys(m.spread_samples).sort();
   $('#data-notes').innerHTML = [
-    `<strong>Source:</strong> HistData.com NSXUSD (NAS100 CFD) one-minute <b>bid</b> bars, stamped in EST without daylight saving and converted here to New York time. The 09:30 volatility spike lands on the 09:30 bar, which confirms the conversion.`,
+    `<strong>Source:</strong> HistData.com NSXUSD (NAS100 CFD) one-minute <b>bid</b> bars, converted here to New York time. HistData stamps UTC−5, but UTC−4 while Europe is on summer time; bar for bar, its prices and clock then match Dukascopy’s UTC feed exactly. The self-check requires the 09:30 volatility spike on the 09:30 bar in every month.`,
+    `<strong>Gap days:</strong> fetch_data.py can replace each session HistData cannot trade (most of Feb to Jul 2023) with its UTC day from Dukascopy USATECHIDXUSD bid minute bars, the same quotes bar for bar. These results do not include that fill yet.`,
     `<strong>Different feed from the video:</strong> the viewer simulated FTMO bid/ask minute quotes, and the YouTuber re-tested on Nasdaq futures. HistData is a third, independent source, which is the test the viewer asked for.`,
     `<strong>Ask side:</strong> HistData minute bars are bid-only, so ask = bid + the median spread for that year and 5-minute slot, measured from HistData’s own tick files (${months.map(k => MONTHS[Number(k.slice(4)) - 1] + ' ' + k.slice(0, 4)).join(', ')}).`,
-    `<strong>Sessions not traded:</strong> any full NYSE session missing more than 5 of its 390 cash minutes (${Object.entries(ex).map(([y, v]) => `${y}: ${v}`).join(', ')}). Most of Feb to Jul 2023 is missing whole hours in the source, in both its minute and tick files.`,
+    `<strong>Sessions not traded:</strong> any full NYSE session missing more than 5 of its 390 cash minutes (${Object.entries(ex).map(([y, v]) => `${y}: ${v}`).join(', ')}).`,
     `<strong>End date:</strong> the newest published data ends ${niceDate(m.last_bar)}; the video’s out-of-sample runs to 25 Nov 2026.`,
     `<strong>Fill model:</strong> one-minute bars, as in the video. Stops fill at the stop price, or at the bar’s open if price gaps through it, minus 0.25 pt. Time exits use the 15:55 bar’s open. Drawdown is marked at minute closes.`,
     `<strong>Not re-run:</strong> the original 3,750-configuration search and its CSCV / deflated-Sharpe diagnostics. We test the frozen rules, their neighbourhood and the luck controls.`,

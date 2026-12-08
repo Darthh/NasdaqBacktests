@@ -141,8 +141,11 @@ def spread_profiles() -> dict[int, np.ndarray]:
     return {y: by_year[min(years, key=lambda s: abs(s - y))] for y in range(2019, 2031)}
 
 
+MIN_CASH_MINUTES = 385  # a session missing more than 5 of its 390 cash minutes is not traded
+
+
 def clean_day(d: dict) -> np.ndarray:
-    return d["rth_n"] >= 385
+    return d["rth_n"] >= MIN_CASH_MINUTES
 
 
 # ---------------------------------------------------------------- indicators
