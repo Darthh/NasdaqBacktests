@@ -318,7 +318,7 @@ python -m pip install -r requirements.txt
 python app.py
 ```
 
-The dashboard opens with the committed results. To start it without opening a browser, run `python app.py --no-browser`. The terminal prints the local URL, including the port the server selected. Open that URL from the same machine and stop the server with Ctrl+C.
+The dashboard opens with the committed results. To start it without opening a browser, run `python app.py --no-browser`. The terminal prints the local URL, including the port the server selected. Open that URL from the same machine and stop the server with Ctrl+C. For a fixed local address, run `python app.py --port 9000 --no-browser` and open `http://127.0.0.1:9000`.
 
 To check a fresh checkout, append `/results.json` to the printed URL. It should return the bundled results before you download market data. Variant runs and session charts need the data from the next step.
 
@@ -340,7 +340,7 @@ The repository includes the spread profiles used in the published results. `fetc
 
 | Command | Purpose / effect |
 | --- | --- |
-| `python app.py` | Start the dashboard on 127.0.0.1:8765 (the next free port up to 8784). `--no-browser` skips opening a browser. |
+| `python app.py [--port PORT] [--no-browser]` | Start the dashboard on localhost. By default, try ports 8765 through 8784. With `--port`, use the requested port and exit if it is unavailable. |
 | `python fetch_data.py [year] [month]` | Download HistData M1 bid bars into `data/raw/` and build `data/nas100_m1.pkl`. |
 | `python fetch_spreads.py` | Measure missing yearly spread profiles from tick data, then delete the downloaded tick archives. |
 | `python verify.py` | Run the full suite and write `results/results.json`; prints each claim’s status. |
@@ -355,7 +355,7 @@ The repository includes the spread profiles used in the published results. `fetc
 | Variant run or session chart says “No market data yet” | The dashboard is showing committed results; download data with `fetch_data.py`. |
 | `skip 2026-12: ... not a zip` | The server did not return a valid archive. Check whether HistData has published that month and retry a failed download. Earlier archives can still load. |
 | `... is not a full NYSE session in the data` | The date is a weekend, holiday or early close, or falls outside the data. |
-| Port 8765 is busy | The app tries ports up to 8784 and prints the one it used. |
+| The requested port is busy | Choose a different `--port` or omit it to let the dashboard select a free port from 8765 through 8784. |
 | Results look stale after editing `backtest.py` | Restart `app.py` (it re-runs the suite when data is present) or run `python verify.py`. |
 | `ModuleNotFoundError: pandas_market_calendars` | `python -m pip install -r requirements.txt`. |
 | Numbers differ slightly from this README | Newer months add trades, and the 2026 figures here stop at 13 Nov 2026. Re-run `verify.py` and read the dashboard. |
