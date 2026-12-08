@@ -14,6 +14,8 @@ from pathlib import Path
 import pandas as pd
 import requests
 
+from fetch_data import histdata_to_ny
+
 ROOT = Path(__file__).parent
 RAW = ROOT / "data" / "raw"
 OUT = ROOT / "data" / "spread_samples.json"
@@ -43,9 +45,8 @@ def profile(zip_path: Path) -> dict:
         name = next(n for n in z.namelist() if n.endswith(".csv"))
         df = pd.read_csv(io.BytesIO(z.read(name)), header=None, names=["ts", "bid", "ask", "v"])
     t = pd.to_datetime(df["ts"], format="%Y%m%d %H%M%S%f")
-    # HistData stamps EST without daylight saving (UTC-5)
-    df.index = (t + pd.Timedelta(hours=5)).dt.tz_localize("UTC").dt.tz_convert("America/New_York").dt.tz_localize(None)
-    rth = df.between_time("09:30", "15:59")
+    df.index = histdata_to_ny(t)
+    rth = df[df.index.notna()].between_time("09:30", "15:59")
     spread = rth["ask"] - rth["bid"]
     slot = (rth.index.hour * 60 + rth.index.minute - 570) // 5
     prof = spread.groupby(slot).median().reindex(range(78)).ffill().bfill()

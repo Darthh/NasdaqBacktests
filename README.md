@@ -77,7 +77,7 @@ The YouTuber re-tested on Nasdaq futures. This project adds a third, independent
 | Capability | Implementation |
 | --- | --- |
 | Exact rule rebuild | Every signal, filter, stop, exit and rearm rule from the PDF, in [`backtest.py`](backtest.py). |
-| Independent data | HistData NSXUSD one-minute bid bars, converted to New York time ([`fetch_data.py`](fetch_data.py)). |
+| Independent data | HistData NSXUSD one-minute bid bars, converted to New York time, with the sessions HistData is missing filled from Dukascopy’s identical feed ([`fetch_data.py`](fetch_data.py)). |
 | Measured costs | Bid/ask spread profile per year and 5-minute slot from HistData ticks ([`fetch_spreads.py`](fetch_spreads.py)), plus 0.25 pt slippage per fill. |
 | Claim-by-claim verification | 483 backtests across 12 processes in about 15 seconds ([`verify.py`](verify.py)). |
 | Independent self-check | 25 random trades re-derived from raw minutes with separate, naive code ([`test_backtest.py`](test_backtest.py)). |
@@ -110,6 +110,7 @@ The idea draws on three papers cited by the viewer: Zarattini, Aziz & Barbon’s
 ```mermaid
 flowchart TB
     HD["HistData.com<br/>NSXUSD M1 bid bars + ticks"] -->|"fetch_data.py"| M1["data/nas100_m1.pkl<br/>New York time"]
+    DK["Dukascopy<br/>USATECHIDXUSD M1 bid bars"] -->|"days HistData is missing"| M1
     HD -->|"fetch_spreads.py"| SP["data/spread_samples.json<br/>spread per 5-min slot"]
     M1 --> PREP["backtest.prepare()<br/>M5 candles · full sessions · noise matrix"]
     PREP --> RUN["backtest.run(Params)<br/>signals · fills · stops"]
@@ -137,7 +138,7 @@ flowchart TB
 | Long stop | Fills on the bid at the stop, or at the minute’s open if price gapped through it, − 0.25 pt. |
 | Short stop | Triggers when the ask (bid high + spread) reaches the stop; fills at the stop or the gapped ask open, + 0.25 pt. |
 | Time exit | The 15:55 minute’s open on the exit side, ± 0.25 pt. |
-| Spread | Median bid/ask spread for the trade’s year and 5-minute slot, measured from HistData ticks. About **3.4 pts from 09:30 to 10:30** and about 1.4 pts midday in 2020–2024; about 1.15 pts in 2025 and 1.0–1.5 pts in 2026. |
+| Spread | Median bid/ask spread for the trade’s year and 5-minute slot, measured from HistData ticks. Nearly flat through the session: about 1.4 pts in 2020–2024, 1.15 pts in 2025 and 0.96 pts in 2026. (Before the clock fix, the 3.4-point pre-market spread appeared to run from 09:30 to 10:30.) |
 | Commission | None, as in the video. |
 | R | (exit − entry) ÷ initial stop distance, signed by direction. No compounding. |
 | Drawdown | Peak to trough of equity marked at every minute close, open trades included. |
@@ -269,13 +270,26 @@ Without downloaded market data, the dashboard shows the committed results; the t
 | Item | Detail |
 | --- | --- |
 | Source | [HistData.com](https://www.histdata.com) NSXUSD (NAS100 CFD) one-minute **bid** bars, January 2019 to the latest published month. |
-| Time zone | HistData stamps EST without daylight saving (fixed UTC−5). Bars are converted to New York time; the 09:30 volatility spike lands on the 09:30 bar. |
-| Ask side | Bid + the measured spread profile for that year and 5-minute slot ([`data/spread_samples.json`](data/spread_samples.json)): September of each year from 2020 to 2026. March 2023 was replaced because its ticks are missing cash-session hours. |
+| Time zone | HistData stamps UTC−5, but UTC−4 while Europe is on summer time (last Sunday of March to last Sunday of October). Bars are converted to New York time. `test_backtest.py` requires the 09:30 volatility spike on the 09:30 bar in every month. See [The clock fix](#the-clock-fix). |
+| Gap days | For each session HistData cannot trade, its whole UTC day (the session and the night before it) is taken from [Dukascopy](https://www.dukascopy.com) USATECHIDXUSD one-minute bid bars. HistData’s NAS100 bars are Dukascopy’s quotes. On the 22 complete days compared, from 2019 to March 2026, every bar matches: same count, same open, high, low and close. So the swap leaves no seam. |
+| Ask side | Bid + the measured spread profile for that year and 5-minute slot ([`data/spread_samples.json`](data/spread_samples.json)): September of each year from 2020 to 2026, measured on the corrected clock. |
 | Gaps | A full session missing more than 5 of its 390 cash minutes is not traded: 2020: 5, 2023: 111, 2024: 6, 2025: 3, 2026: 5. Most of February to July 2023 is missing whole hours in both HistData’s minute and tick files. |
 | End date | The data used here ends 13 Nov 2026; the video’s out-of-sample period runs to 25 Nov 2026. |
-| Not included | Market data is not redistributed. `fetch_data.py` downloads it from HistData (about 40 MB of zips). Use it under HistData’s terms. |
+| Not included | Market data is not redistributed. `fetch_data.py` downloads it from HistData (about 40 MB of zips) and Dukascopy (about 17 KB per day). Use it under each provider’s terms. |
 
-Dukascopy bid/ask data would have been a closer match to the video’s bid/ask minute quotes, but its datafeed refused connections from the development machine.
+### The clock fix
+
+Earlier versions read HistData’s stamps as a fixed UTC−5 all year. Filling the 2023 gap from Dukascopy, whose stamps are UTC, showed that this was wrong for seven months of every year. From the last Sunday of March to the last Sunday of October, every bar landed one hour late. The “09:30 open” was the 08:30 price, entries ran from 08:40 to 14:00 and the “15:55” exit happened at 14:55. The spread measured “from 09:30 to 10:30” was really the pre-market spread. On the old data, the 09:30 bar is not the widest minute of the open in 55 of 95 months, every April to October.
+
+The days below pin the rule down. They fall in the weeks when US and European clocks change on different dates. On each day, the closes of the two feeds are identical (median difference 0.00 points) at exactly one shift:
+
+| Days checked | US summer time | Europe summer time | Shift that makes HistData match Dukascopy |
+| --- | --- | --- | --- |
+| 2020-03-24, 2021-11-02, 2022-03-22, 2022-10-31, 2024-03-12, 2026-03-24 | yes | no | none |
+| 2019-06-12, 2020-03-31, 2022-03-29, 2022-10-25, 2023-09-19, 2026-07-15 | yes | yes | −60 min |
+| 2022-11-15, 2023-01-10, 2026-11-10 | no | no | none |
+
+So HistData’s stamps follow European daylight saving: they are London clock time minus 5 hours. `fetch_data.histdata_to_ny` and `fetch_spreads.py` both convert that way now.
 
 ## Repository map
 
@@ -284,7 +298,7 @@ Dukascopy bid/ask data would have been a closer match to the video’s bid/ask m
 ├── app.py                  # Local dashboard server, /api/run and /api/day
 ├── backtest.py             # Strategy engine: data prep, signals, fills, stats
 ├── verify.py               # Verification suite → results/results.json
-├── fetch_data.py           # HistData NSXUSD M1 bid bars → data/nas100_m1.pkl
+├── fetch_data.py           # HistData NSXUSD M1 bid bars (+ Dukascopy for gap days) → data/nas100_m1.pkl
 ├── fetch_spreads.py        # HistData ticks → data/spread_samples.json
 ├── test_backtest.py        # Independent re-derivation of 25 trades + invariants
 ├── data/
@@ -334,7 +348,7 @@ python verify.py          # 483 backtests, about 15 s on 12 processes
 python app.py
 ```
 
-The default is equivalent to `python fetch_data.py 2026 12`. It requests yearly archives from 2019 through 2025 and monthly archives for January through December 2026. The year and month arguments set the last archive to request. Check the printed date range and any `skip` messages before comparing results. A skipped archive may be unpublished or may have failed to download or parse.
+The default is equivalent to `python fetch_data.py 2026 12`. It requests yearly archives from 2019 through 2025 and monthly archives for January through December 2026. The year and month arguments set the last archive to request. Check the printed date range and any `skip` messages before comparing results. A skipped archive may be unpublished or may have failed to download or parse. The script then fetches Dukascopy minute bars for each session HistData cannot trade (about 130 days) and prints how many it filled. Dukascopy throttles its free feed hard, so the first run can take an hour or more; later runs read the cache.
 
 The repository includes the spread profiles used in the published results. `fetch_spreads.py` only downloads months missing from `data/spread_samples.json`. After `backtest.py` changes, `app.py` re-runs the verification suite automatically when data is present.
 
@@ -343,7 +357,7 @@ The repository includes the spread profiles used in the published results. `fetc
 | Command | Purpose / effect |
 | --- | --- |
 | `python app.py [--port PORT] [--no-browser]` | Start the dashboard on localhost. By default, try ports 8765 through 8784. With `--port`, use the requested port and exit if it is unavailable. |
-| `python fetch_data.py [year] [month]` | Download HistData M1 bid bars into `data/raw/` and build `data/nas100_m1.pkl`. |
+| `python fetch_data.py [year] [month]` | Download HistData M1 bid bars into `data/raw/`, replace each session HistData cannot trade by Dukascopy bars (cached in `data/raw/dukascopy/`), and build `data/nas100_m1.pkl`. |
 | `python fetch_spreads.py` | Measure missing yearly spread profiles from tick data, then delete the downloaded tick archives. |
 | `python verify.py` | Run the full suite and write `results/results.json`; prints each claim’s status. |
 | `python test_backtest.py` | Re-derive 25 random trades with separate code; check entry window, sessions, no overlaps, 15:55 exits and loss bounds. |
@@ -355,6 +369,7 @@ The repository includes the spread profiles used in the published results. `fetc
 | --- | --- |
 | `No results and no market data` | Run `python fetch_data.py`, then `python app.py`. |
 | Variant run or session chart says “No market data yet” | The dashboard is showing committed results; download data with `fetch_data.py`. |
+| `keep HistData for 2023-...` | Dukascopy did not answer after several retries (it answers 503 or drops connections when asked too quickly). Run `fetch_data.py` again later; finished days are cached. |
 | `skip 2026-12: ... not a zip` | The server did not return a valid archive. Check whether HistData has published that month and retry a failed download. Earlier archives can still load. |
 | `... is not a full NYSE session in the data` | The date is a weekend, holiday or early close, or falls outside the data. |
 | The requested port is busy | Choose a different `--port` or omit it to let the dashboard select a free port from 8765 through 8784. |

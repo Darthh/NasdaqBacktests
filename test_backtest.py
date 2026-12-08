@@ -55,6 +55,12 @@ def main():
     assert (ex[df.reason == "time"] == 15 * 60 + 55).all(), "time exit not at 15:55"
     assert (df["r"] >= -1.6).all(), "a loss far beyond 1R"
 
+    # clock: in every month the 09:30 bar must be wider than the 08:30 and 10:30 bars (median over sessions)
+    rng_ = (m1["high"] - m1["low"])[m1.index.normalize().isin(sessions)]
+    clock = rng_.groupby([rng_.index.to_period("M"), rng_.index.hour * 60 + rng_.index.minute]).median().unstack()
+    late = clock.index[clock[570] <= clock[[510, 630]].max(axis=1)]
+    assert late.empty, f"the cash-open spike is not on the 09:30 bar in {list(map(str, late))}"
+
     # independent recomputation of 25 random trades
     rng = np.random.default_rng(0)
     for i in rng.choice(len(df), 25, replace=False):
@@ -74,7 +80,8 @@ def main():
         slot = (t.entry_t.hour * 60 + t.entry_t.minute - 570) // 5
         expect = bid_open + prof[t.entry_t.year][slot] + 0.25 if side == 1 else bid_open - 0.25
         assert abs(t.entry - expect) < 1e-6, f"{t.entry_t}: entry fill {t.entry} vs {expect}"
-    print(f"OK: {len(df)} trades, invariants hold, 25 trades re-derived independently")
+    print(f"OK: {len(df)} trades, invariants hold, 09:30 spike on time in all {len(clock)} months, "
+          "25 trades re-derived independently")
 
 
 if __name__ == "__main__":
