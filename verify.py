@@ -231,8 +231,7 @@ def main() -> None:
 
     R = dict(
         meta=dict(generated=time.strftime("%Y-%m-%d %H:%M"),
-                  data="HistData.com NSXUSD (NAS100 CFD) 1-minute bid bars, converted to New York time; "
-                       "weeks with HistData gaps from Dukascopy USATECHIDXUSD, the same quotes",
+                  data="HistData.com NSXUSD (NAS100 CFD) 1-minute bid bars, converted to New York time",
                   first_bar=str(pd.Timestamp(bt.load()["t1"][0], unit="m")),
                   last_bar=str(pd.Timestamp(bt.load()["t1"][-1], unit="m")),
                   spread_samples=json.loads(bt.SPREAD_FILE.read_text()),
