@@ -200,7 +200,7 @@ Every robustness row stays profitable. The shapes match the PDF: removing the no
   <img src="docs/assets/neighbourhood.png" alt="Heat grid of 243 parameter combinations; every tile is profitable on 2020 to 2023" width="900">
 </p>
 
-**Neighbourhood:** 243 of 243 settings are profitable on 2020–2023, 243 of 243 on 2024–2025 and 243 of 243 in 2026; 234 of 243 are profitable in 2025 alone. The weakest settings make +18.4R (2020–23) and +40.8R (2024–25).
+**Neighbourhood:** 243 of 243 settings are profitable on 2020–2023, 243 of 243 on 2024–2025 and 243 of 243 in 2026; 234 of 243 are profitable in 2025 alone. The weakest settings make +18.4R on 2020–23 (video +80.1R) and +40.8R on 2024–25 (video +18.4R). The floor holds in both, but on the selection years it is much lower than the video’s; the matching +18.4R figures are a coincidence.
 
 ### Luck tests
 
