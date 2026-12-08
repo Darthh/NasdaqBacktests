@@ -318,7 +318,9 @@ python -m pip install -r requirements.txt
 python app.py
 ```
 
-The dashboard opens with the committed results. Variant runs and session charts need the market data.
+The dashboard opens with the committed results. To start it without opening a browser, run `python app.py --no-browser`. The terminal prints the local URL, including the port the server selected. Open that URL from the same machine and stop the server with Ctrl+C.
+
+To check a fresh checkout, append `/results.json` to the printed URL. It should return the bundled results before you download market data. Variant runs and session charts need the data from the next step.
 
 ### Reproduce everything
 
