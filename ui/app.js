@@ -523,7 +523,9 @@ function gapNote(m) {
     + ((s.pending_dukascopy || []).length ? ` ${s.pending_dukascopy.length} UTC days are not fetched yet, including every day after ${niceDate(s.histdata_last_bar)}: Dukascopy throttles its free feed to about a day a minute, so they are listed under pending_dukascopy in data/sources.json, and running fetch_data.py again fetches them.` : '');
 }
 function renderRules() {
-  const m = R.meta, ex = m.excluded_days;
+  const m = R.meta, ex = m.excluded_days, src = m.sources || {};
+  const shortN = (src.dukascopy_short_sessions || []).filter(d => d >= '2020').length;
+  const pendN = Math.max(Object.values(ex).reduce((a, b) => a + b, 0) - shortN, 0);
   $('#rules-data-sub').textContent = `${niceDate(m.first_bar)} → ${niceDate(m.last_bar)}`;
   const months = Object.keys(m.spread_samples).sort();
   $('#data-notes').innerHTML = [
@@ -531,10 +533,15 @@ function renderRules() {
     gapNote(m),
     `<strong>Different feed from the video:</strong> the viewer simulated FTMO bid/ask minute quotes, and the YouTuber re-tested on Nasdaq futures. HistData is a third, independent source, which is the test the viewer asked for.`,
     `<strong>Ask side:</strong> HistData minute bars are bid-only, so ask = bid + the median spread for that year and 5-minute slot, measured from HistData’s own tick files (${months.map(k => MONTHS[Number(k.slice(4)) - 1] + ' ' + k.slice(0, 4)).join(', ')}).`,
-    `<strong>Sessions not traded:</strong> any full NYSE session missing more than 5 of its 390 cash minutes in both feeds (${exList(ex) || 'none'}).`,
-    `<strong>End date:</strong> data ends ${niceDate(m.last_bar)}. 2026 out of sample is measured to 25 Nov, like the video; the sessions after it are reported separately as data nobody had seen when the PDF was written.`,
+    `<strong>Sessions not traded:</strong> any full NYSE session missing more than 5 of its 390 cash minutes (${exList(ex) || 'none'}).`
+      + (shortN ? ` ${shortN} are short in both feeds${pendN ? `; ${pendN} wait on Dukascopy’s feed` : ''}.` : ''),
+    `<strong>End date:</strong> data ends ${niceDate(m.last_bar)}. ` + (m.last_bar < '2026-11-25'
+      ? 'The video’s out-of-sample period runs to 25 Nov 2026, so 2026 here stops short of it; the days since wait on Dukascopy’s throttled feed.'
+      : '2026 out of sample is measured to 25 Nov, like the video; the sessions after it are reported separately as data nobody had seen when the PDF was written.'),
     `<strong>Fill model:</strong> one-minute bars, as in the video. Stops fill at the stop price, or at the bar’s open if price gaps through it, minus 0.25 pt. Time exits use the 15:55 bar’s open. Drawdown is marked at minute closes.`,
-    `<strong>Not re-run:</strong> the original 3,750-configuration search and its CSCV / deflated-Sharpe diagnostics. We test the frozen rules, their neighbourhood and the luck controls.`,
+    R.search
+      ? `<strong>Search, reconstructed:</strong> the PDF names the 3,750-setting search’s axes and size, not its values, so its grid is rebuilt here (Luck tests tab). The video’s 243-setting neighbourhood sits exactly inside it; the walk-forward, CSCV and deflated Sharpe depend on the reconstruction.`
+      : `<strong>Not re-run:</strong> the original 3,750-configuration search and its CSCV / deflated-Sharpe diagnostics. We test the frozen rules, their neighbourhood and the luck controls.`,
   ].map(x => `<li>${x}</li>`).join('');
   const colors = [C.soft, '#7a7a7a', C.orange, C.warn, C.blue, C.accent, C.up];
   const labels = Array.from({ length: 78 }, (_, i) => { const t = 570 + 5 * i; return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; });

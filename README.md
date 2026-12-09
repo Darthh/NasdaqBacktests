@@ -79,6 +79,12 @@ This run redid every test from the beginning, on the branch `rerun/fill-data-gap
 | The 3,750-setting search | Not replicated. | Re-run: selection rule, anchored walk-forward, CSCV and deflated Sharpe ([`search.py`](search.py)). Three new claims, 13 in total. |
 | Pending data | — | Every day Dukascopy has not served yet is logged in [`data/sources.json`](data/sources.json) under `pending_dukascopy` (26 UTC days); `python fetch_data.py` picks them up later. |
 
+<p align="center">
+  <img src="docs/assets/session-2023-05-26.png" alt="Five-minute candles for 26 May 2023, a session rebuilt from Dukascopy ticks: a 09:55 long above the noise band held to 15:55 for plus 5.33R" width="900">
+</p>
+
+26 May 2023 is one of the 111 sessions of 2023 that could not be traded before. Its bars are now built from Dukascopy’s ticks: a 09:55 long breaks above the noise band and rides the trend to the 15:55 exit for +5.33R, the best result on any filled session. 62 of the 109 filled 2023 sessions have a trade.
+
 What moved: 2020–2023 rises from +71.4R to **+78.4R** (2023 from +5.1R to +21.4R), 2024–2025 from +58.5R to +59.3R, and 2026 falls from +38.0R to +36.0R. 2020 falls from +17.3R to +8.1R, mostly because the tolerant history rule now trades the weeks after the March 2020 halts: −5.6R from 9 March to 30 April, where the strict rule makes +0.5R (and +14.2R for the year).
 
 ## Why this exists
@@ -328,6 +334,10 @@ The **Run a variant** panel re-runs 2020–2026 with your own settings and overl
 Without downloaded market data, the dashboard shows the committed results; the two `/api` endpoints return 503 with instructions.
 
 ## Data
+
+<p align="center">
+  <img src="docs/assets/data-sources.png" alt="Dashboard Rules and data tab: HistData source, 114 of 131 gap sessions filled from Dukascopy with 63 built from Hugging Face ticks, 13 short in both feeds, 26 UTC days pending, sessions not traded per year and the end date" width="900">
+</p>
 
 | Item | Detail |
 | --- | --- |
