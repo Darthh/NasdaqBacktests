@@ -94,14 +94,14 @@ function renderHeader() {
   const src = R.meta.sources || {}, filled = (src.dukascopy_sessions || []).length;
   const hdEnd = src.histdata_last_bar ? niceDate(src.histdata_last_bar) : niceDate(lastBar);
   const hdDay = (src.histdata_last_bar || lastBar).slice(0, 10);
-  const after = (src.dukascopy_sessions || []).filter(d => d > hdDay).length;
+  const after = (src.dukascopy_sessions || []).filter(d => d >= hdDay).length;
   const shortN = (src.dukascopy_short_sessions || []).filter(d => d >= '2020').length, pendN = Math.max(totalEx - shortN, 0);
   const tailPending = (src.pending_dukascopy || []).some(d => d > hdDay);
   const exText = totalEx ? `<strong>${totalEx} sessions</strong> are still not traded (${exList(ex)}): `
-    + (src.dukascopy_short_sessions ? `${shortN} have no full cash session in either feed${pendN ? `, and ${pendN} wait on Dukascopy’s throttled feed` : ''}.` : 'neither feed has a full cash session on those days.')
+    + (src.dukascopy_short_sessions && pendN ? `${shortN} have no full cash session in either feed, and ${pendN} wait on Dukascopy’s throttled feed.` : 'neither feed has a full cash session on those days.')
     : 'Every full NYSE session is traded.';
   $('#notice').innerHTML = `Independent data: <strong>HistData NAS100 CFD one-minute bid bars</strong> (the viewer used FTMO quotes, the YouTuber used Nasdaq futures). `
-    + (filled ? `<strong>${filled} sessions</strong> HistData lacks (gaps, mostly Feb to Jul 2023${after ? `, and ${after} after ${hdEnd}` : ''}) come from Dukascopy, whose bars are the same quotes. ` : '')
+    + (filled ? `<strong>${filled} sessions</strong> HistData lacks (gaps, mostly Feb to Jul 2023${after ? `, and ${after} from ${hdEnd} on` : ''}) come from Dukascopy, whose bars are the same quotes. ` : '')
     + `Ask = bid + a spread profile measured from HistData’s own ticks. Data ends <strong>${niceDate(lastBar)}</strong>${tailPending ? ' (the days since wait on Dukascopy’s throttled feed)' : ''}. ${exText} Research only, not financial advice.`;
   $('#data-span').textContent = `${R.meta.first_bar.slice(0, 4)}–${lastBar.slice(0, 4)}`;
   $('#eyebrow-span').textContent = `Jan 2020 to ${niceDate(lastBar).replace(/^\d+ /, '')}`;
@@ -179,7 +179,7 @@ function renderBottomLine() {
   const wfSum = S ? S.walk_forward.reduce((a, w) => a + w.net_r, 0) : 0, wfClaim = S ? Object.values(R.claims.search.walk_forward).reduce((a, b) => a + b, 0) : 0;
   const perTrade = P.dev.net_r / P.dev.trades, perTradeV = V.dev.net_r / V.dev.trades;
   const items = [
-    `<strong>Profitable in every period we can test:</strong> ${fmtR(P.sel.net_r)} in 2020–2023, ${fmtR(P.val.net_r)} in 2024–2025 and ${fmtR(P.oos.net_r)} in 2026 so far (profit factors ${fmt(P.sel.pf)}, ${fmt(P.val.pf)}, ${fmt(P.oos.pf)}). Per trade that is ${fmtR(perTrade, 3)} against the video’s ${fmtR(perTradeV, 3)}.`,
+    `<strong>Profitable in every period we can test:</strong> ${fmtR(P.sel.net_r)} in 2020–2023, ${fmtR(P.val.net_r)} in 2024–2025 and ${fmtR(P.oos.net_r)} in 2026${R.meta.last_bar < '2026-11-25' ? ' so far' : ' to 25 Nov'} (profit factors ${fmt(P.sel.pf)}, ${fmt(P.val.pf)}, ${fmt(P.oos.pf)}). Per trade that is ${fmtR(perTrade, 3)} against the video’s ${fmtR(perTradeV, 3)}.`,
     `<strong>The robustness claims hold:</strong> ${nb.profitable_sel} of 243 neighbouring settings were profitable in 2020–2023 and ${nb.profitable_val} of 243 in 2024–2025; ${rnd.n_ge} of ${rnd.n} random-direction runs matched the strategy (the PDF found ${R.claims.random.n_ge} of ${R.claims.random.n}).`,
     `<strong>But it is fragile:</strong> without its best ${x.top5_count} trades (5%), 2020–2025 goes from ${fmtR(P.dev.net_r)} to ${fmtR(x.without_top5)}. Expect dry spells: ${x.loss_streak} losses in a row (${niceDate(x.loss_streak_from)} to ${niceDate(x.loss_streak_to)}) and ${x.dd_days} days without a new equity high.`,
     `<strong>The ATR trail is not the best exit in-sample:</strong> a plain 2-ATR stop held to 15:55 made ${fmtR(plain.dev.net_r)} against ${fmtR(P.dev.net_r)} for 2020–2025, which the PDF itself admits, though the trail did better in 2026 (${fmtR(P.oos.net_r)} vs ${fmtR(plain.oos.net_r)}).`,
@@ -223,7 +223,7 @@ function renderVerdictCharts() {
   $('#eq-sub').textContent = `${R.base.trades.length} trades · Jan 2020 to ${niceDate(R.meta.last_bar)}`;
   const src = R.meta.sources || {};
   $('#eq-help').textContent = 'Each point is a closed trade. Shaded bands: 2020–2023 selection years, 2024–2025 validation years and 2026 out of sample (the viewer never optimised on it)'
-    + (R.meta.last_bar > '2026-11-26' ? ', then the sessions after the video’s last day, 25 Nov 2026.' : '.')
+    + (R.base.periods.post?.trades ? ', then the sessions after the video’s last day, 25 Nov 2026.' : '.')
     + ((R.meta.excluded_days['2023'] || 0) > 20 ? ' Feb–Jul 2023 is mostly flat because our data source is missing hours on those days, so they are not traded.'
       : (src.dukascopy_sessions || []).length ? ` The ${src.dukascopy_sessions.length} sessions HistData lacks come from Dukascopy, the same quotes.` : '');
   const years = [2020, 2021, 2022, 2023, 2024, 2025, 2026];
@@ -244,7 +244,7 @@ function renderVerdictCharts() {
           { from: toMs('2024-01-01 00:00'), to: toMs('2026-01-01 00:00'), color: alpha('#ffffff', 0.035), label: 'VALIDATION 2024–25' },
           { from: toMs('2026-01-01 00:00'), to: end, color: alpha(C.accent, 0.07), label: 'OUT OF SAMPLE', labelColor: C.accent },
           ...((R.meta.excluded_days['2023'] || 0) > 20 ? [{ from: toMs('2023-02-21 00:00'), to: toMs('2023-07-29 00:00'), color: alpha(C.warn, 0.08), label: 'data gap', labelColor: C.warn, labelY: 30 }] : []),
-          ...(end > toMs('2026-11-26 00:00') ? [{ from: toMs('2026-11-26 00:00'), to: end, color: alpha(C.accent, 0.14), label: 'AFTER VIDEO', labelColor: C.accent, labelY: 30 }] : []),
+          ...(R.base.periods.post?.trades ? [{ from: toMs('2026-11-26 00:00'), to: end, color: alpha(C.accent, 0.14), label: 'AFTER VIDEO', labelColor: C.accent, labelY: 30 }] : []),
         ] },
         tooltip: { callbacks: {
           title: items => niceDate(new Date(items[0].parsed.x).toISOString()),
@@ -517,10 +517,11 @@ function gapNote(m) {
   const s = m.sources || {}, n = (s.dukascopy_sessions || []).length, gaps = (s.histdata_gap_sessions || []).length;
   if (!n) return '<strong>Gap days:</strong> fetch_data.py replaces each session HistData cannot trade with its UTC day from Dukascopy USATECHIDXUSD bid minute bars, the same quotes bar for bar. These results do not include that fill.';
   const gapSet = new Set(s.histdata_gap_sessions), fixed = s.dukascopy_sessions.filter(d => gapSet.has(d)).length;
+  const tail = (s.pending_dukascopy || []).filter(d => d > (s.histdata_last_bar || '').slice(0, 10));
   return `<strong>Gap days, filled:</strong> HistData is missing hours on ${gaps} full sessions (most of Feb to Jul 2023) and stops at ${niceDate(s.histdata_last_bar)}. fetch_data.py replaced ${fixed} of those gap sessions${n - fixed ? ` and the ${n - fixed} sessions from its last day on` : ''} with their UTC days from Dukascopy USATECHIDXUSD bid minute bars. HistData’s NAS100 bars are Dukascopy’s quotes: on every day compared, each bar matches.`
     + ((s.tick_sessions || []).length ? ` ${s.tick_sessions.length} of the ${n} were built from Dukascopy’s ticks as published on Hugging Face (CarlosSilva1/ustech-ticks, CC-BY-4.0). Their minute bars match HistData on all 280,723 cash-hour minutes of its whole sessions from January 2023 to May 2026, and Dukascopy’s candles on 99.99% of bars.` : '')
     + ((s.dukascopy_short_sessions || []).length ? ` ${s.dukascopy_short_sessions.length} gap sessions are short in Dukascopy too and stay untraded (four are the March 2020 circuit-breaker halts).` : '')
-    + ((s.pending_dukascopy || []).length ? ` ${s.pending_dukascopy.length} UTC days are not fetched yet, including every day after ${niceDate(s.histdata_last_bar)}: Dukascopy throttles its free feed to about a day a minute, so they are listed under pending_dukascopy in data/sources.json, and running fetch_data.py again fetches them.` : '');
+    + ((s.pending_dukascopy || []).length ? ` ${s.pending_dukascopy.length} UTC days are not fetched yet${tail.length ? `, including every day from ${niceDate(tail[0])} on` : ''}: Dukascopy throttles its free feed to about a day a minute, so they are listed under pending_dukascopy in data/sources.json, and running fetch_data.py again fetches them.` : '');
 }
 function renderRules() {
   const m = R.meta, ex = m.excluded_days, src = m.sources || {};
@@ -537,7 +538,9 @@ function renderRules() {
       + (shortN ? ` ${shortN} are short in both feeds${pendN ? `; ${pendN} wait on Dukascopy’s feed` : ''}.` : ''),
     `<strong>End date:</strong> data ends ${niceDate(m.last_bar)}. ` + (m.last_bar < '2026-11-25'
       ? 'The video’s out-of-sample period runs to 25 Nov 2026, so 2026 here stops short of it; the days since wait on Dukascopy’s throttled feed.'
-      : '2026 out of sample is measured to 25 Nov, like the video; the sessions after it are reported separately as data nobody had seen when the PDF was written.'),
+      : R.base.periods.post?.trades
+        ? '2026 out of sample is measured to 25 Nov, like the video; the sessions after it are reported separately as data nobody had seen when the PDF was written.'
+        : '2026 out of sample is measured to 25 Nov, like the video, and is complete. No full session follows it in this data yet (26 Nov is Thanksgiving, 27 Nov a half day).'),
     `<strong>Fill model:</strong> one-minute bars, as in the video. Stops fill at the stop price, or at the bar’s open if price gaps through it, minus 0.25 pt. Time exits use the 15:55 bar’s open. Drawdown is marked at minute closes.`,
     R.search
       ? `<strong>Search, reconstructed:</strong> the PDF names the 3,750-setting search’s axes and size, not its values, so its grid is rebuilt here (Luck tests tab). The video’s 243-setting neighbourhood sits exactly inside it; the walk-forward, CSCV and deflated Sharpe depend on the reconstruction.`

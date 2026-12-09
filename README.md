@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/dashboard-verdict.png" alt="NasdaqBacktests dashboard: verdict tab showing 10 of 12 claims confirmed and 2 partial, +137.7R for 2020 to 2025 and +36.0R in 2026" width="900">
+  <img src="docs/assets/dashboard-verdict.png" alt="NasdaqBacktests dashboard: verdict tab showing 10 of 12 claims confirmed and 2 partial, +137.7R for 2020 to 2025 and +37.1R in 2026" width="900">
 </p>
 
 <h1 align="center">NasdaqBacktests</h1>
@@ -49,7 +49,7 @@ In December 2026 the Algovibes video **“A Viewer Built a Day Trading Strategy 
 | --- | --- | --- | --- |
 | Profitable on 2020–2023 (selection years) | +108.8R, PF 1.34 | +78.4R, PF 1.25 | Confirmed |
 | Profitable on 2024–2025 (validation years) | +45.5R, PF 1.30 | +59.3R, PF 1.42 | Confirmed |
-| Profitable on 2026 (out of sample) | +33.0R, PF 1.57 | +36.0R, PF 1.74 | Confirmed |
+| Profitable on 2026 (out of sample) | +33.0R, PF 1.57 | +37.1R, PF 1.73 | Confirmed |
 | Every development year 2020–2025 positive | 6 of 6 | 6 of 6 | Confirmed |
 | Still profitable at 1 point slippage per fill | +107.4R, PF 1.22 | +107.2R, PF 1.23 | Confirmed |
 | Still profitable with a 2-point spread all day (extra test) | not tested | +128.9R, PF 1.28 | Confirmed |
@@ -63,7 +63,7 @@ In December 2026 the Algovibes video **“A Viewer Built a Day Trading Strategy 
 **Confirmed** means the same sign and at least 60% of the claimed size; **partial** means the same sign but smaller, or holding only part of the time; **failed** means the claim did not hold. 1R is the initial stop distance (the video risks $200 per trade). PF is profit factor. The search rows use a grid reconstructed from the PDF’s description, because the PDF lists the search’s axes and size but not its values ([details](#the-3750-setting-search)).
 
 <p align="center">
-  <img src="docs/assets/equity-curve.png" alt="Cumulative R from 2020 to 13 November 2026 for the ATR-trail strategy and the plain 15:55 exit, with the video's reported totals marked as diamonds" width="900">
+  <img src="docs/assets/equity-curve.png" alt="Cumulative R from 2020 to 29 November 2026 for the ATR-trail strategy and the plain 15:55 exit, with the video's reported totals marked as diamonds" width="900">
 </p>
 
 ## What changed in this re-run
@@ -72,11 +72,11 @@ This run redid every test from the beginning, on the branch `rerun/fill-data-gap
 
 | Change | Before | Now |
 | --- | --- | --- |
-| 2023 data gap | 111 sessions of 2023 untraded: HistData is missing whole hours on most of February to July 2023. | 109 of them filled. **114 of HistData’s 131 gap sessions** now come from Dukascopy’s quotes, 63 of them built from Dukascopy’s ticks [published on Hugging Face](https://huggingface.co/datasets/CarlosSilva1/ustech-ticks) (see [Data](#data)). |
-| Untraded sessions | 130 (2020: 5, 2023: 111, 2024: 6, 2025: 3, 2026: 5) | 16 (2020: 4, 2023: 2, 2024: 3, 2025: 3, 2026: 4). 12 are short in both feeds, including the four March 2020 circuit-breaker halts; 4 wait on Dukascopy’s throttled feed. |
+| 2023 data gap | 111 sessions of 2023 untraded: HistData is missing whole hours on most of February to July 2023. | 109 of them filled. **114 of HistData’s 131 gap sessions** now come from Dukascopy’s quotes, 63 of them built from Dukascopy’s ticks [published on Hugging Face](https://huggingface.co/datasets/CarlosSilva1/ustech-ticks) (see [Data](#data)). So do the 9 sessions from 13 Nov 2026, where HistData stops, to the video’s last day. |
+| Untraded sessions | 130 (2020: 5, 2023: 111, 2024: 6, 2025: 3, 2026: 5) | 16 (2020: 4, 2023: 2, 2024: 3, 2025: 3, 2026: 4). All 16 are short in both feeds, including the four March 2020 circuit-breaker halts. |
 | Missing noise-band history | One missing session blocked that clock time for the next 14 sessions. | The band averages the last 14 sessions that *have* that clock time. The strict rule stays as a robustness row (2020–2025: +141.9R strict vs +137.7R). |
 | The 3,750-setting search | Not replicated. | Re-run: selection rule, anchored walk-forward, CSCV and deflated Sharpe ([`search.py`](search.py)). Two new claims, 12 in total. |
-| Pending data | — | Every day Dukascopy has not served yet is logged in [`data/sources.json`](data/sources.json) under `pending_dukascopy` (26 UTC days); `python fetch_data.py` picks them up later. |
+| Pending data | — | Every day Dukascopy has not served yet is logged in [`data/sources.json`](data/sources.json) under `pending_dukascopy` (8 UTC days, 30 Nov to 8 Dec 2026); `python fetch_data.py` picks them up later. |
 
 <p align="center">
   <img src="docs/assets/session-2023-05-26.png" alt="Five-minute candles for 26 May 2023, a session rebuilt from Dukascopy ticks: a 09:55 long above the noise band held to 15:55 for plus 5.33R" width="900">
@@ -84,7 +84,7 @@ This run redid every test from the beginning, on the branch `rerun/fill-data-gap
 
 26 May 2023 is one of the 111 sessions of 2023 that could not be traded before. Its bars are now built from Dukascopy’s ticks: a 09:55 long breaks above the noise band and rides the trend to the 15:55 exit for +5.33R, the best result on any filled session. 62 of the 109 filled 2023 sessions have a trade.
 
-What moved: 2020–2023 rises from +71.4R to **+78.4R** (2023 from +5.1R to +21.4R), 2024–2025 from +58.5R to +59.3R, and 2026 falls from +38.0R to +36.0R. 2020 falls from +17.3R to +8.1R, mostly because the tolerant history rule now trades the weeks after the March 2020 halts: −5.6R from 9 March to 30 April, where the strict rule makes +0.5R (and +14.2R for the year).
+What moved: 2020–2023 rises from +71.4R to **+78.4R** (2023 from +5.1R to +21.4R), 2024–2025 from +58.5R to +59.3R, and 2026 goes from +38.0R to +37.1R, now measured to the video’s last day, 25 Nov. 2020 falls from +17.3R to +8.1R, mostly because the tolerant history rule now trades the weeks after the March 2020 halts: −5.6R from 9 March to 30 April, where the strict rule makes +0.5R (and +14.2R for the year).
 
 ## Why this exists
 
@@ -205,10 +205,10 @@ Every figure in this section is read from the committed [`results/results.json`]
 | 2020–2023 selection | 615 / 642 | +78.4R / +108.8R | 1.25 / 1.34 | 21.4R / 16.3R |
 | 2024–2025 validation | 283 / 298 | +59.3R / +45.5R | 1.42 / 1.30 | 11.6R / 14.7R |
 | 2020–2025 combined | 898 / 940 | +137.7R / +154.3R | 1.31 / 1.33 | 21.4R / 16.3R |
-| 2026 out of sample | 120 / 131 | +36.0R / +33.0R | 1.74 / 1.57 | 17.5R / 11.0R |
-| After the video (26 Nov 2026 on) | not yet | — | — | — |
+| 2026 out of sample | 124 / 131 | +37.1R / +33.0R | 1.73 / 1.57 | 17.5R / 11.0R |
+| After the video (26 Nov 2026 on) | no full session yet | — | — | — |
 
-Per trade, 2020–2025 earns **+0.153R** against the video’s +0.164R. With the 2023 gap filled, the trade count is within 5% of the video’s. The win rate is 38.6% (video 39.0%), with an average win of 1.69R and an average loss of 0.82R. By year: 2020 +8.1R, 2021 +18.8R, 2022 +30.2R, 2023 +21.4R, 2024 +35.5R, 2025 +23.8R, 2026 +36.0R to 13 Nov. The sessions after the video’s last day (25 Nov 2026) wait on Dukascopy’s feed; see [Pending days](#pending-days).
+Per trade, 2020–2025 earns **+0.153R** against the video’s +0.164R. With the 2023 gap filled, the trade count is within 5% of the video’s. The win rate is 38.6% (video 39.0%), with an average win of 1.69R and an average loss of 0.82R. By year: 2020 +8.1R, 2021 +18.8R, 2022 +30.2R, 2023 +21.4R, 2024 +35.5R, 2025 +23.8R, 2026 +37.1R to 25 Nov. After the video’s last day the data has no full session yet: 26 Nov is Thanksgiving, 27 Nov a half day, and 30 Nov on waits on Dukascopy’s feed; see [Pending days](#pending-days).
 
 ### Robustness (2020–2025 net R, ours vs video)
 
@@ -223,10 +223,10 @@ Per trade, 2020–2025 earns **+0.153R** against the video’s +0.164R. With the
 | Breakeven at +1R / +1.5R | +145.6R / +141.2R | +157.2R / +155.8R |
 | Noise lookback × width (9 combos) | +114.0R to +149.9R | +134.0R to +180.7R |
 | Strict missing-history rule | +141.9R, PF 1.32, 884 trades | not tested |
-| Without noise band | +194.6R, PF 1.21, DD 33.5R, **2026 +15.6R** | +196.5R, PF 1.22, DD 35.7R |
+| Without noise band | +194.6R, PF 1.21, DD 33.5R, **2026 +16.8R** | +196.5R, PF 1.22, DD 35.7R |
 | Without ER filter | +166.3R, PF 1.23, DD 21.5R | +210.5R, PF 1.27, DD 16.6R |
 | Without EMA filter | identical to the base run | +153.3R (one trade different) |
-| Initial stop + 15:55 exit | +217.1R, PF 1.41, **2026 +30.5R** | +222.4R, PF 1.41 |
+| Initial stop + 15:55 exit | +217.1R, PF 1.41, **2026 +31.5R** | +222.4R, PF 1.41 |
 | Without noise band and ER | +120.7R, PF 1.05, DD 80.0R | +118.7R, PF 1.06, DD 65.0R |
 
 Every robustness row stays profitable, and the shapes match the PDF. Starting at 09:35 raises the total and starting later lowers it. Removing the noise band or ER raises the total but lowers the profit factor, and removing both nearly erases the edge.
@@ -254,7 +254,7 @@ Every robustness row stays profitable, and the shapes match the PDF. Starting at
 | Without the best 5% of trades (45) | **−68.7R** (from +137.7R) | −48R |
 | Longest losing streak | 11 trades, 5 Jan to 28 Jan 2022 | 12 |
 | Longest wait for a new equity high | 313 days, 15 Sep 2023 to 24 Jul 2024 | 304 days |
-| How trades end (all years) | 530 trailing stop · 357 initial stop · 131 at 15:55 | — |
+| How trades end (all years) | 533 trailing stop · 357 initial stop · 132 at 15:55 | — |
 
 <p align="center">
   <img src="docs/assets/session-2025-04-09.png" alt="Five-minute candles for 9 April 2025: a long stopped out at minus 1R, then a re-entry after a close inside the band held to 15:55 for plus 6.16R" width="900">
@@ -281,7 +281,7 @@ The PDF says the frozen rules were picked from 3,750 configurations on 2020–20
   <img src="docs/assets/search.png" alt="The 3,750-setting search re-run: the selection rule picks EMA 8, 4-bar, ER 0.50, stop 3, trail 3.5; anchored walk-forward +51.2R against the PDF's +102.1R; deflated Sharpe from 90.0% at 10 trials to 49.3% at 3,750" width="900">
 </p>
 
-- **Selection rule.** The PDF’s rule, best lower-quartile daily Sharpe among each setting’s neighbours on 2020–2023, picks **EMA 8 · 4-bar · ER 0.50 · stop 3× · trail 3.5× ATR**. The video’s setting ranks 1,714th of 3,750. The pick makes +48.0R on 2020–23, +34.2R on 2024–25 and +15.1R in 2026, all below the video’s setting.
+- **Selection rule.** The PDF’s rule, best lower-quartile daily Sharpe among each setting’s neighbours on 2020–2023, picks **EMA 8 · 4-bar · ER 0.50 · stop 3× · trail 3.5× ATR**. The video’s setting ranks 1,714th of 3,750. The pick makes +48.0R on 2020–23, +34.2R on 2024–25 and +14.8R in 2026, all below the video’s setting.
 - **Anchored walk-forward.** Pick on 2020 up to the year before, trade the year:
 
   | Year | Setting picked | Ours | Video | Video’s setting that year |
@@ -301,9 +301,9 @@ The PDF says the frozen rules were picked from 3,750 configurations on 2020–20
 
 - **The profit is in the tail.** Without its best 45 trades, 2020–2025 loses 68.7R. Most trades lose up to 1R; the largest single trade made +8.7R.
 - **The search does not single out these rules.** Re-run on this feed, the PDF’s own selection rule picks a different setting, the walk-forward makes half the PDF’s total, and the overfitting checks do not clear 50%.
-- **The noise band does the real work.** Without it, drawdown rises from 21.4R to 33.5R, the profit factor falls from 1.31 to 1.21, and 2026 shrinks from +36.0R to +15.6R.
+- **The noise band does the real work.** Without it, drawdown rises from 21.4R to 33.5R, the profit factor falls from 1.31 to 1.21, and 2026 shrinks from +37.1R to +16.8R.
 - **EMA16 is redundant in this rule set.** Removing the EMA filter gives identical trades. A close outside the band that also breaks the 8-bar range already implies the trend.
-- **The better exit flips out of sample.** The plain 15:55 exit wins 2020–2025 (+217.1R vs +137.7R), as the PDF found, but the ATR trail wins 2026 (+36.0R vs +30.5R).
+- **The better exit flips out of sample.** The plain 15:55 exit wins 2020–2025 (+217.1R vs +137.7R), as the PDF found, but the ATR trail wins 2026 (+37.1R vs +31.5R).
 - **The 2026 drawdown is about 1.6 times the claim** (17.5R vs 11.0R) on this feed.
 
 ## Dashboard and API
@@ -335,29 +335,30 @@ Without downloaded market data, the dashboard shows the committed results; the t
 ## Data
 
 <p align="center">
-  <img src="docs/assets/data-sources.png" alt="Dashboard Rules and data tab: HistData source, 114 of 131 gap sessions filled from Dukascopy with 63 built from Hugging Face ticks, 13 short in both feeds, 26 UTC days pending, sessions not traded per year and the end date" width="900">
+  <img src="docs/assets/data-sources.png" alt="Dashboard Rules and data tab: HistData source, 114 of 131 gap sessions and the 9 sessions after HistData's last bar filled from Dukascopy, 63 built from Hugging Face ticks, 17 short in both feeds, 8 UTC days pending, sessions not traded per year and the end date" width="900">
 </p>
 
 | Item | Detail |
 | --- | --- |
-| Source | [HistData.com](https://www.histdata.com) NSXUSD (NAS100 CFD) one-minute **bid** bars, January 2019 to 13 Nov 2026, with every session HistData cannot trade taken from [Dukascopy](https://www.dukascopy.com) USATECHIDXUSD bid quotes. |
+| Source | [HistData.com](https://www.histdata.com) NSXUSD (NAS100 CFD) one-minute **bid** bars, January 2019 to 13 Nov 2026. Every session HistData cannot trade, and every day from 13 to 29 Nov 2026, comes from [Dukascopy](https://www.dukascopy.com) USATECHIDXUSD bid quotes. |
 | Time zone | HistData stamps UTC−5, but UTC−4 while Europe is on summer time (last Sunday of March to last Sunday of October). Bars are converted to New York time. `test_backtest.py` requires the 09:30 volatility spike on the 09:30 bar in every month. See [The clock fix](#the-clock-fix). |
-| Gap fill | HistData is missing cash minutes on 131 full sessions, 111 of them in 2023. `fetch_data.py` replaces each one with its whole UTC day (the session and the night before it) from Dukascopy, which leaves no seam: HistData’s NAS100 bars are Dukascopy’s quotes. 114 sessions are filled: 51 from Dukascopy’s minute-candle feed and 63 from Dukascopy’s ticks. |
+| Gap fill | HistData is missing cash minutes on 131 full sessions, 111 of them in 2023. `fetch_data.py` replaces each one with its whole UTC day (the session and the night before it) from Dukascopy, which leaves no seam: HistData’s NAS100 bars are Dukascopy’s quotes. 114 sessions are filled: 51 from Dukascopy’s minute-candle feed and 63 from Dukascopy’s ticks. The 9 sessions from 13 Nov 2026, where HistData stops, come from the feed. |
 | Tick source | [CarlosSilva1/ustech-ticks](https://huggingface.co/datasets/CarlosSilva1/ustech-ticks) on Hugging Face: Dukascopy USTECH bid/ask ticks via Tickstory, Parquet by year and month, CC BY 4.0. The 132 files for January 2023 to May 2026 (2.3 GB) match the dataset’s published sizes. Built into one-minute bid bars, they equal HistData on **all 280,723 cash minutes** of HistData’s whole sessions in that span, and Dukascopy’s own minute candles on 99.99% of the 76,309 minutes both have. Shifting them by an hour either way puts them 27 to 49 points off, so the clock is right. |
 | Ask side | Bid + the measured spread profile for that year and 5-minute slot ([`data/spread_samples.json`](data/spread_samples.json)): September of each year from 2020 to 2026, measured on the corrected clock. |
-| Untraded | A full session missing more than 5 of its 390 cash minutes is not traded: 2020: 4, 2023: 2, 2024: 3, 2025: 3, 2026: 4. Twelve are short in both feeds, among them the 9, 12, 16 and 18 March 2020 circuit-breaker halts; four are [pending](#pending-days). |
-| End date | The data ends 13 Nov 2026, HistData’s last bar; the video’s out-of-sample period runs to 25 Nov 2026. The days since are pending. |
+| Untraded | A full session missing more than 5 of its 390 cash minutes is not traded: 2020: 4, 2023: 2, 2024: 3, 2025: 3, 2026: 4. All 16 are short in both feeds, among them the 9, 12, 16 and 18 March 2020 circuit-breaker halts. |
+| End date | HistData stops at 13 Nov 2026; Dukascopy carries the data to 29 Nov 2026, past the video’s last day (25 Nov), so the 2026 out-of-sample period is complete. No full session follows it yet: 26 Nov is Thanksgiving, 27 Nov a half day, and 30 Nov on is [pending](#pending-days). |
 | Record | [`data/sources.json`](data/sources.json) lists every filled session, which came from the ticks, which are short in both feeds and which UTC days are pending. |
 | Not included | Market data is not redistributed. `fetch_data.py` downloads it from HistData (about 40 MB of zips) and Dukascopy (about 17 KB per day); the tick files are downloaded separately. Use them under each provider’s terms; the tick dataset’s CC BY 4.0 licence asks for the credit given here. |
 
 ### Pending days
 
-Dukascopy throttles its free feed to a short burst and then about one day a minute, answering 503 when asked faster. This run stopped waiting on it rather than get round the limit, and logged what is left in `data/sources.json`:
+Dukascopy throttles its free feed to a short burst and then about one day a minute, answering 503 when asked faster. This run fetched what it could at that pace rather than get round the limit, and logged what is left in `data/sources.json`:
 
 | Pending | UTC days | What they hold |
 | --- | --- | --- |
-| HistData gap sessions the ticks do not cover | 2025-09-26, 2026-05-28, 2026-06-05, 2026-06-08 | Four untraded sessions |
-| Everything after HistData’s last bar | 13 Nov to 8 Dec 2026, Saturdays excepted (22 days) | The rest of 2026’s out-of-sample period and the first sessions after the video |
+| Everything after the last fetched day | 30 Nov to 8 Dec 2026, Saturdays excepted (8 days) | The first sessions after the video |
+
+The four HistData gap sessions the ticks do not cover (2025-09-26, 2026-05-28, 2026-06-05, 2026-06-08) have since been fetched: Dukascopy is short on them too, so they join the table below.
 
 | Short in both feeds (not traded) | Sessions |
 | --- | --- |
@@ -365,10 +366,10 @@ Dukascopy throttles its free feed to a short burst and then about one day a minu
 | 2020 | 9, 12, 16 and 18 Mar (market-wide circuit-breaker halts) |
 | 2023 | 2 Jun, 7 Aug |
 | 2024 | 7 Mar, 12 Aug, 26 Aug |
-| 2025 | 1 Jul, 27 Aug |
-| 2026 | 24 Mar |
+| 2025 | 1 Jul, 27 Aug, 26 Sep |
+| 2026 | 24 Mar, 28 May, 5 Jun, 8 Jun |
 
-To finish the fill later, run `python fetch_data.py` (it fetches only pending days, about 30 minutes for 26), then `python verify.py`. `python fetch_data.py --no-feed` rebuilds the data from what is cached without touching the feed.
+To finish the fill later, run `python fetch_data.py` (it fetches only pending days, about 10 minutes for 8), then `python verify.py`. `python fetch_data.py --no-feed` rebuilds the data from what is cached without touching the feed.
 
 ### The clock fix
 
@@ -477,17 +478,17 @@ The repository includes the spread profiles used in the published results. `fetc
 | The requested port is busy | Choose a different `--port` or omit it to let the dashboard select a free port from 8765 through 8784. |
 | Results look stale after editing `backtest.py` | Restart `app.py` (it re-runs the suite when data is present) or run `python verify.py`. |
 | `ModuleNotFoundError: pandas_market_calendars` | `python -m pip install -r requirements.txt`. |
-| Numbers differ from this README | Newer months add trades, and the figures here stop at 13 Nov 2026. If `fetch_data.py` has since fetched pending days, 2025 and 2026 gain sessions. Re-run `verify.py` and read the dashboard. |
+| Numbers differ from this README | Newer months add trades, and the figures here stop at 29 Nov 2026. If `fetch_data.py` has since fetched pending days, sessions after the video appear. Re-run `verify.py` and read the dashboard. |
 
 ## Limitations
 
 - **Different instrument feed.** HistData and Dukascopy are the same NAS100 CFD quotes, not FTMO’s quotes or Nasdaq futures. The bars are bid-only, so the ask is modelled from measured spreads (one month per year), not observed trade by trade.
-- **A few sessions are still missing.** 16 sessions from 2020 to 2026 are untraded: 12 are short in both feeds, four wait on Dukascopy’s feed. The data stops at 13 Nov 2026, so the last eight sessions of the video’s out-of-sample period and the days after the video are not tested yet.
+- **A few sessions are still missing.** 16 sessions from 2020 to 2026 are untraded, all short in both feeds. The data stops at 29 Nov 2026, so no session after the video’s last day is tested yet.
 - **The tick-built sessions come from a third-party upload.** They match HistData and Dukascopy bar for bar where all three overlap, but they were not published by Dukascopy itself.
 - **Minute-bar fills.** As in the video, stops and exits are filled from one-minute bars; the path inside a minute is unknown.
 - **The search grid is a reconstruction.** The PDF names the search’s axes and size, not its values. A different grid of the same size could give a different walk-forward, CSCV and deflated Sharpe; the 243-setting neighbourhood is the one part known to match.
 - **No commission or financing**, matching the video. Live CFD or futures trading adds both, plus execution risk this model does not capture.
-- **One market, one era.** Results cover NAS100 from 2020 to 13 Nov 2026 only.
+- **One market, one era.** Results cover NAS100 from 2020 to 29 Nov 2026 only.
 
 ## Sources
 
