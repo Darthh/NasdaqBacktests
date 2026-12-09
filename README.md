@@ -69,7 +69,7 @@ In December 2026 the Algovibes video **“A Viewer Built a Day Trading Strategy 
 
 ## What changed in this re-run
 
-This branch, `rerun/fill-data-gaps`, redoes every test from the beginning. `main` keeps the previous run (10 of 10 claims, with 111 sessions of 2023 untraded).
+This run redid every test from the beginning, on the branch `rerun/fill-data-gaps`. The previous published run (10 of 10 claims, with 111 sessions of 2023 untraded) is commit `b47043c` in the history.
 
 | Change | Before | Now |
 | --- | --- | --- |
@@ -416,7 +416,6 @@ So HistData’s stamps follow European daylight saving: they are London clock ti
 ```sh
 git clone https://github.com/Darthh/NasdaqBacktests.git
 cd NasdaqBacktests
-git checkout rerun/fill-data-gaps
 python -m pip install -r requirements.txt
 python app.py
 ```
