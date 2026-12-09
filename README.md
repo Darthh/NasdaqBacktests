@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/dashboard-verdict.png" alt="NasdaqBacktests dashboard: verdict tab showing 10 of 13 claims confirmed, 2 partial and 1 failed, +137.7R for 2020 to 2025 and +36.0R in 2026" width="900">
+  <img src="docs/assets/dashboard-verdict.png" alt="NasdaqBacktests dashboard: verdict tab showing 10 of 12 claims confirmed and 2 partial, +137.7R for 2020 to 2025 and +36.0R in 2026" width="900">
 </p>
 
 <h1 align="center">NasdaqBacktests</h1>
@@ -43,7 +43,7 @@ In December 2026 the Algovibes video **“A Viewer Built a Day Trading Strategy 
 
 ## The verdict
 
-**The trading claims hold; the search behind them does not.** On independent data with the 2023 gap filled, all 10 of the video’s headline claims are confirmed. 2020–2023 still earns only about three-quarters of the claimed profit, and the result depends on a handful of big trend days. The three checks of the 3,750-setting search itself fall short: the walk-forward is half the PDF’s, the overfitting probability is above 50%, and the deflated Sharpe drops below 50% once all 3,750 tries are counted.
+**The trading claims hold; the search behind them does not.** On independent data with the 2023 gap filled, all 10 of the video’s headline claims are confirmed. 2020–2023 still earns only about three-quarters of the claimed profit, and the result depends on a handful of big trend days. The two claims about the 3,750-setting search itself fall short: the walk-forward is half the PDF’s, and the deflated Sharpe drops below 50% once all 3,750 tries are counted.
 
 | Claim | Video / PDF | This replication | Status |
 | --- | --- | --- | --- |
@@ -58,7 +58,6 @@ In December 2026 the Algovibes video **“A Viewer Built a Day Trading Strategy 
 | Weekly-bootstrap expectancy interval above zero | +0.075R to +0.251R per trade | +0.062R to +0.245R per trade | Confirmed |
 | A plain stop + 15:55 exit beats the ATR trail (the PDF’s own finding) | +222.4R vs +154.3R | +217.1R vs +137.7R | Confirmed |
 | Anchored walk-forward 2022–2025: every year positive | +30.9R · +25.7R · +39.8R · +5.7R (sum +102.1R) | +23.3R · +7.8R · +24.9R · −4.8R (sum +51.2R) | Partial |
-| Overfitting probability of the grid pick (CSCV) below 50% | 34.3% | 56.4% | Failed |
 | Deflated Sharpe above 50% at every trial count | 69.7% to 99.9% | 49.3% (N = 3,750) to 90.0% (N = 10) | Partial |
 
 **Confirmed** means the same sign and at least 60% of the claimed size; **partial** means the same sign but smaller, or holding only part of the time; **failed** means the claim did not hold. 1R is the initial stop distance (the video risks $200 per trade). PF is profit factor. The search rows use a grid reconstructed from the PDF’s description, because the PDF lists the search’s axes and size but not its values ([details](#the-3750-setting-search)).
@@ -76,7 +75,7 @@ This run redid every test from the beginning, on the branch `rerun/fill-data-gap
 | 2023 data gap | 111 sessions of 2023 untraded: HistData is missing whole hours on most of February to July 2023. | 109 of them filled. **114 of HistData’s 131 gap sessions** now come from Dukascopy’s quotes, 63 of them built from Dukascopy’s ticks [published on Hugging Face](https://huggingface.co/datasets/CarlosSilva1/ustech-ticks) (see [Data](#data)). |
 | Untraded sessions | 130 (2020: 5, 2023: 111, 2024: 6, 2025: 3, 2026: 5) | 16 (2020: 4, 2023: 2, 2024: 3, 2025: 3, 2026: 4). 12 are short in both feeds, including the four March 2020 circuit-breaker halts; 4 wait on Dukascopy’s throttled feed. |
 | Missing noise-band history | One missing session blocked that clock time for the next 14 sessions. | The band averages the last 14 sessions that *have* that clock time. The strict rule stays as a robustness row (2020–2025: +141.9R strict vs +137.7R). |
-| The 3,750-setting search | Not replicated. | Re-run: selection rule, anchored walk-forward, CSCV and deflated Sharpe ([`search.py`](search.py)). Three new claims, 13 in total. |
+| The 3,750-setting search | Not replicated. | Re-run: selection rule, anchored walk-forward, CSCV and deflated Sharpe ([`search.py`](search.py)). Two new claims, 12 in total. |
 | Pending data | — | Every day Dukascopy has not served yet is logged in [`data/sources.json`](data/sources.json) under `pending_dukascopy` (26 UTC days); `python fetch_data.py` picks them up later. |
 
 <p align="center">

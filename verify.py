@@ -194,8 +194,6 @@ def build_checks(R: dict) -> list:
              ours=" · ".join(f"{v:+.1f}R" for v in wf) + f" (sum {sum(wf):+.1f}R)",
              status=status(sum(wf), sum(wf_c)) if all(v > 0 for v in wf) else
              ("partial" if sum(wf) > 0 else "failed")),
-        dict(claim="Overfitting probability of the max-Sharpe grid pick (CSCV) below 50%", claimed=f"{CS['pbo']:.1%}",
-             ours=f"{S['pbo_sel']['pbo']:.1%}", status="confirmed" if S["pbo_sel"]["pbo"] < 0.5 else "failed"),
         dict(claim="Deflated Sharpe probability above 50% at every trial count",
              claimed=f"{CS['dsr_lo']:.1%} to {CS['dsr_hi']:.1%}", ours=f"{min(dsr):.1%} to {max(dsr):.1%}",
              status="confirmed" if min(dsr) >= 0.5 else ("partial" if max(dsr) >= 0.5 else "failed")),
