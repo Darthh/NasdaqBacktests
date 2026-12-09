@@ -11,7 +11,7 @@
 <main class="bt-workspace">
   <header class="bt-heading">
     <div>
-      <div class="bt-eyebrow"><span class="bt-pro">Replication</span> NAS100 · M5 signals · Jan 2020 to Nov 2026</div>
+      <div class="bt-eyebrow"><span class="bt-pro">Replication</span> NAS100 · M5 signals · <span id="eyebrow-span">Jan 2020 to Nov 2026</span></div>
       <h1>Does “the strategy I couldn’t break” hold up?</h1>
       <p>Every rule from the viewer’s PDF, rebuilt in Python and re-tested on independent NAS100 minute data, shown beside the numbers the video claimed. 1R is the initial stop distance (the video risks $200 per trade).</p>
     </div>
@@ -90,7 +90,7 @@
           <div class="bt-panel-title"><h2>Equity curve, cumulative R</h2><span id="eq-sub"></span></div>
           <div class="legend" id="eq-legend"></div>
           <div class="bt-chart tall"><canvas id="eq-chart" aria-label="Cumulative R by trade exit date"></canvas></div>
-          <p class="bt-help">Each point is a closed trade. Shaded bands: 2020–2023 selection years, 2024–2025 validation years, 2026 out of sample (the viewer never optimised on it). Feb–Jul 2023 is mostly flat because our data source is missing hours on those days, so they are not traded.</p>
+          <p class="bt-help" id="eq-help"></p>
         </section>
         <div class="grid2">
           <section class="bt-panel">
@@ -146,6 +146,21 @@
           <div class="bt-chart short"><canvas id="rhist-chart" aria-label="Histogram of R per trade"></canvas></div>
           <p class="bt-help" id="rhist-help"></p>
         </section>
+        <section class="bt-panel">
+          <div class="bt-panel-title"><h2>The 3,750-setting search, re-run</h2><span id="srch-sub"></span></div>
+          <p class="bt-help" style="margin:0 0 12px" id="srch-help"></p>
+          <div class="chips" id="srch-chips" style="margin-top:0"></div>
+          <div class="grid2" style="margin-top:14px">
+            <div>
+              <div class="bt-group-label">Anchored walk-forward: pick on 2020 to the year before, trade the year</div>
+              <div class="bt-table-wrap"><table id="wf"></table></div>
+            </div>
+            <div>
+              <div class="bt-group-label">Deflated Sharpe: chance the edge beats the luckiest of N tries</div>
+              <div class="bt-table-wrap"><table id="dsr"></table></div>
+            </div>
+          </div>
+        </section>
       </div>
 
       <!-- TRADES -->
@@ -194,7 +209,7 @@
           <div class="bt-panel-title"><h2>Measured bid/ask spread through the day</h2><span>median, one month of ticks per year</span></div>
           <div class="legend" id="sp-legend"></div>
           <div class="bt-chart short"><canvas id="sp-chart" aria-label="Median spread by time of day"></canvas></div>
-          <p class="bt-help">Our minute bars are bid-only, so the ask is the bid plus this profile for the trade’s year and 5-minute slot. The first hour after the open is often more than twice as wide as midday, which matters because entries start at 09:40.</p>
+          <p class="bt-help">Our minute bars are bid-only, so the ask is the bid plus this profile for the trade’s year and 5-minute slot. Measured on the corrected clock, the cash-session spread is nearly flat: about 1.4 pts in 2020–2024, 1.15 pts in 2025 and 0.96 pts in 2026. The wide pre-market spread ends before 09:30.</p>
         </section>
       </div>
     </section>

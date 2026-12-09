@@ -27,7 +27,7 @@ Chart.defaults.plugins.legend.display = false;
 Object.assign(Chart.defaults.plugins.tooltip, { backgroundColor: C.panel, borderColor: C.border, borderWidth: 1,
   titleColor: C.text, bodyColor: C.text, padding: 10, cornerRadius: 6, displayColors: true, boxPadding: 4 });
 
-const PERIOD_NAMES = { sel: '2020–2023 selection', val: '2024–2025 validation', dev: '2020–2025 combined', oos: '2026 out of sample' };
+const PERIOD_NAMES = { sel: '2020–2023 selection', val: '2024–2025 validation', dev: '2020–2025 combined', oos: '2026 out of sample', post: 'After the video (from 26 Nov 2026)' };
 let R = null, variant = null;
 const charts = {};
 
@@ -80,22 +80,35 @@ const legendHtml = items => items.map(([color, label, kind]) =>
   `<span><i class="${kind || ''}" style="${kind === 'dash' ? 'color' : 'background'}:${color}"></i>${esc(label)}</span>`).join('');
 
 /* ---------- header, notice, data ---------- */
+const exList = ex => Object.entries(ex).filter(([, v]) => v).map(([y, v]) => `${y}: ${v}`).join(', ');
 function renderHeader() {
   const checks = R.checks;
   const n = s => checks.filter(c => c.status === s).length;
   const extra = [n('partial') && `${n('partial')} partial`, n('failed') && `${n('failed')} failed`].filter(Boolean).join(' · ');
   $('#verdict-pill').innerHTML = `<b>${n('confirmed')}</b><span>of ${checks.length} claims confirmed${extra ? ' · ' + extra : ''}</span>`;
-  const runs = Object.values(R.robustness).reduce((s, f) => s + f.length, 0) + R.neighborhood.grid.length + R.random.n + 2;
-  $('#engine-status').textContent = `${runs} backtests · ${R.meta.runtime_s}s · generated ${R.meta.generated}`;
+  const runs = Object.values(R.robustness).reduce((s, f) => s + f.length, 0) + R.neighborhood.grid.length + R.random.n + 2 + (R.search?.n || 0);
+  $('#engine-status').textContent = `${runs.toLocaleString()} backtests · ${R.meta.runtime_s}s · generated ${R.meta.generated}`;
   const ex = R.meta.excluded_days;
   const lastBar = R.meta.last_bar.slice(0, 10);
   const totalEx = Object.values(ex).reduce((a, b) => a + b, 0);
-  $('#notice').innerHTML = `Independent data: <strong>HistData NAS100 CFD one-minute bid bars</strong> (the viewer used FTMO quotes, the YouTuber used Nasdaq futures). Ask = bid + a spread profile measured from HistData’s own ticks. `
-    + `Data ends <strong>${niceDate(lastBar)}</strong>, so 2026 stops before the video’s 25 Nov. <strong>${totalEx} sessions</strong> are not traded because the source is missing hours on those days, most of them in Feb to Jul 2023. Research only, not financial advice.`;
+  const src = R.meta.sources || {}, filled = (src.dukascopy_sessions || []).length;
+  const hdEnd = src.histdata_last_bar ? niceDate(src.histdata_last_bar) : niceDate(lastBar);
+  const hdDay = (src.histdata_last_bar || lastBar).slice(0, 10);
+  const after = (src.dukascopy_sessions || []).filter(d => d > hdDay).length;
+  const shortN = (src.dukascopy_short_sessions || []).filter(d => d >= '2020').length, pendN = Math.max(totalEx - shortN, 0);
+  const tailPending = (src.pending_dukascopy || []).some(d => d > hdDay);
+  const exText = totalEx ? `<strong>${totalEx} sessions</strong> are still not traded (${exList(ex)}): `
+    + (src.dukascopy_short_sessions ? `${shortN} have no full cash session in either feed${pendN ? `, and ${pendN} wait on Dukascopy’s throttled feed` : ''}.` : 'neither feed has a full cash session on those days.')
+    : 'Every full NYSE session is traded.';
+  $('#notice').innerHTML = `Independent data: <strong>HistData NAS100 CFD one-minute bid bars</strong> (the viewer used FTMO quotes, the YouTuber used Nasdaq futures). `
+    + (filled ? `<strong>${filled} sessions</strong> HistData lacks (gaps, mostly Feb to Jul 2023${after ? `, and ${after} after ${hdEnd}` : ''}) come from Dukascopy, whose bars are the same quotes. ` : '')
+    + `Ask = bid + a spread profile measured from HistData’s own ticks. Data ends <strong>${niceDate(lastBar)}</strong>${tailPending ? ' (the days since wait on Dukascopy’s throttled feed)' : ''}. ${exText} Research only, not financial advice.`;
   $('#data-span').textContent = `${R.meta.first_bar.slice(0, 4)}–${lastBar.slice(0, 4)}`;
-  $('#dataset').innerHTML = `<strong>NSXUSD · M1 bid <span>HistData.com</span></strong>
+  $('#eyebrow-span').textContent = `Jan 2020 to ${niceDate(lastBar).replace(/^\d+ /, '')}`;
+  $('#dataset').innerHTML = `<strong>NSXUSD · M1 bid <span>HistData.com${filled ? ' + Dukascopy' : ''}</span></strong>
     <small>${niceDate(R.meta.first_bar)} → ${niceDate(lastBar)}, New York time</small>
-    <small>${totalEx} sessions skipped for data gaps (${Object.entries(ex).filter(([, v]) => v).map(([y, v]) => `${y}: ${v}`).join(', ')})</small>
+    ${filled ? `<small>${filled} sessions from Dukascopy USATECHIDXUSD (HistData gaps${after ? ` and after ${hdEnd}` : ''})</small>` : ''}
+    <small>${totalEx ? `${totalEx} sessions skipped (${exList(ex)})` : 'No sessions skipped'}</small>
     <small>Spread: measured by year and 5-min slot · slippage 0.25 pt per fill · no commission</small>`;
 }
 
@@ -159,9 +172,11 @@ function renderBottomLine() {
   const plain = R.notrail.periods;
   const allPos = ['sel', 'val', 'oos'].every(k => P[k].net_r > 0);
   const beatsRandom = rnd.n_ge <= 0.05 * rnd.n;
+  const S = R.search, overfit = S && (S.pbo_sel.pbo >= 0.5 || Math.min(...S.dsr.map(x => x.p)) < 0.5);
   const head = allPos && beatsRandom
-    ? `The edge reproduces on independent data, ${P.dev.net_r < V.dev.net_r ? 'but it is thinner than claimed and ' : 'and it '}rides on a handful of big trend days.`
+    ? `The edge reproduces on independent data, ${P.dev.net_r < V.dev.net_r ? 'but it is thinner than claimed and ' : 'and it '}rides on a handful of big trend days${overfit ? ', and the parameter search behind it fails the overfitting checks' : ''}.`
     : 'The claims do not fully hold up on independent data.';
+  const wfSum = S ? S.walk_forward.reduce((a, w) => a + w.net_r, 0) : 0, wfClaim = S ? Object.values(R.claims.search.walk_forward).reduce((a, b) => a + b, 0) : 0;
   const perTrade = P.dev.net_r / P.dev.trades, perTradeV = V.dev.net_r / V.dev.trades;
   const items = [
     `<strong>Profitable in every period we can test:</strong> ${fmtR(P.sel.net_r)} in 2020–2023, ${fmtR(P.val.net_r)} in 2024–2025 and ${fmtR(P.oos.net_r)} in 2026 so far (profit factors ${fmt(P.sel.pf)}, ${fmt(P.val.pf)}, ${fmt(P.oos.pf)}). Per trade that is ${fmtR(perTrade, 3)} against the video’s ${fmtR(perTradeV, 3)}.`,
@@ -169,6 +184,7 @@ function renderBottomLine() {
     `<strong>But it is fragile:</strong> without its best ${x.top5_count} trades (5%), 2020–2025 goes from ${fmtR(P.dev.net_r)} to ${fmtR(x.without_top5)}. Expect dry spells: ${x.loss_streak} losses in a row (${niceDate(x.loss_streak_from)} to ${niceDate(x.loss_streak_to)}) and ${x.dd_days} days without a new equity high.`,
     `<strong>The ATR trail is not the best exit in-sample:</strong> a plain 2-ATR stop held to 15:55 made ${fmtR(plain.dev.net_r)} against ${fmtR(P.dev.net_r)} for 2020–2025, which the PDF itself admits, though the trail did better in 2026 (${fmtR(P.oos.net_r)} vs ${fmtR(plain.oos.net_r)}).`,
     `<strong>Costs still matter:</strong> at 1 pt of slippage per fill, 2020–2025 falls to ${fmtR(slip1.net_r)} (PF ${fmt(slip1.pf)}).`,
+    ...(S ? [`<strong>The 3,750-setting search ${overfit ? 'does not hold up' : 'holds up'}:</strong> re-run on this feed, the overfitting probability (CSCV) is ${pct(S.pbo_sel.pbo)} (PDF ${pct(R.claims.search.pbo)}) and the deflated Sharpe ${pct(Math.min(...S.dsr.map(x => x.p)))} to ${pct(Math.max(...S.dsr.map(x => x.p)))} (PDF ${pct(R.claims.search.dsr_lo)} to ${pct(R.claims.search.dsr_hi)}). The PDF’s selection rule ${S.selection.picked_is_frozen ? 'picks the video’s setting again' : `picks ${esc(setting(S.selection.picked))}, not the video’s setting`}, and its anchored walk-forward makes ${fmtR(wfSum)} over 2022–2025 against the PDF’s ${fmtR(wfClaim)}.`] : []),
   ];
   $('#bottom-line').innerHTML = `<div class="bt-kicker">Bottom line</div><h2>${esc(head)}</h2><ul>${items.map(i => `<li>${i}</li>`).join('')}</ul>`;
 }
@@ -179,12 +195,13 @@ function renderChecks() {
 function renderPeriods() {
   const P = R.base.periods, V = R.claims.periods, vp = variant?.periods;
   const head = `<thead><tr><th>Period</th><th class="r">Trades</th><th class="r">Net R</th><th class="r">PF</th><th class="r">Max DD</th>${vp ? '<th class="r" style="color:var(--fg-line)">Variant</th>' : ''}</tr></thead>`;
-  const rows = ['sel', 'val', 'dev', 'oos'].map(k => `<tr${k === 'dev' ? ' class="base"' : ''}><td>${PERIOD_NAMES[k]}</td>
-    <td class="r">${P[k].trades} <span class="bt-soft">/ ${V[k].trades}</span></td>
-    <td class="r"><span class="${cls(P[k].net_r)}">${fmtR(P[k].net_r)}</span> <span class="bt-soft">/ ${fmtR(V[k].net_r)}</span></td>
-    <td class="r">${fmt(P[k].pf)} <span class="bt-soft">/ ${fmt(V[k].pf)}</span></td>
-    <td class="r">${fmt(P[k].max_dd, 1)} <span class="bt-soft">/ ${fmt(V[k].max_dd, 1)}</span></td>
-    ${vp ? `<td class="r"><span class="${cls(vp[k].net_r)}">${fmtR(vp[k].net_r)}</span> <span class="bt-soft">PF ${fmt(vp[k].pf)}</span></td>` : ''}</tr>`).join('');
+  const keys = ['sel', 'val', 'dev', 'oos', ...(P.post?.trades ? ['post'] : [])];
+  const rows = keys.map(k => { const v = V[k] || {}; return `<tr${k === 'dev' ? ' class="base"' : ''}><td>${PERIOD_NAMES[k]}</td>
+    <td class="r">${P[k].trades} <span class="bt-soft">/ ${v.trades ?? '—'}</span></td>
+    <td class="r"><span class="${cls(P[k].net_r)}">${fmtR(P[k].net_r)}</span> <span class="bt-soft">/ ${fmtR(v.net_r)}</span></td>
+    <td class="r">${fmt(P[k].pf)} <span class="bt-soft">/ ${fmt(v.pf)}</span></td>
+    <td class="r">${fmt(P[k].max_dd, 1)} <span class="bt-soft">/ ${fmt(v.max_dd, 1)}</span></td>
+    ${vp ? `<td class="r"><span class="${cls(vp[k].net_r)}">${fmtR(vp[k].net_r)}</span> <span class="bt-soft">PF ${fmt(vp[k].pf)}</span></td>` : ''}</tr>`; }).join('');
   $('#periods').innerHTML = head + `<tbody>${rows}</tbody>`;
 }
 function eqPoints(eq) { return [{ x: toMs('2020-01-01 00:00'), y: 0 }, ...eq.map(([t, v]) => ({ x: toMs(t), y: v }))]; }
@@ -204,6 +221,11 @@ function renderVerdictCharts() {
   $('#eq-legend').innerHTML = legendHtml([[C.accent, 'Strategy (ATR trail)'], [C.orange, 'Plain stop + 15:55 exit'],
     ...(variant ? [[C.blue, 'Your variant']] : []), [C.text, 'Video’s reported running total (diamonds)', 'box']]);
   $('#eq-sub').textContent = `${R.base.trades.length} trades · Jan 2020 to ${niceDate(R.meta.last_bar)}`;
+  const src = R.meta.sources || {};
+  $('#eq-help').textContent = 'Each point is a closed trade. Shaded bands: 2020–2023 selection years, 2024–2025 validation years and 2026 out of sample (the viewer never optimised on it)'
+    + (R.meta.last_bar > '2026-11-26' ? ', then the sessions after the video’s last day, 25 Nov 2026.' : '.')
+    + ((R.meta.excluded_days['2023'] || 0) > 20 ? ' Feb–Jul 2023 is mostly flat because our data source is missing hours on those days, so they are not traded.'
+      : (src.dukascopy_sessions || []).length ? ` The ${src.dukascopy_sessions.length} sessions HistData lacks come from Dukascopy, the same quotes.` : '');
   const years = [2020, 2021, 2022, 2023, 2024, 2025, 2026];
   const end = toMs(R.meta.last_bar.replace('T', ' ').slice(0, 16));
   makeChart('eq-chart', {
@@ -221,7 +243,9 @@ function renderVerdictCharts() {
           { from: toMs('2020-01-01 00:00'), to: toMs('2024-01-01 00:00'), color: alpha('#ffffff', 0.015), label: 'SELECTION 2020–23' },
           { from: toMs('2024-01-01 00:00'), to: toMs('2026-01-01 00:00'), color: alpha('#ffffff', 0.035), label: 'VALIDATION 2024–25' },
           { from: toMs('2026-01-01 00:00'), to: end, color: alpha(C.accent, 0.07), label: 'OUT OF SAMPLE', labelColor: C.accent },
-          { from: toMs('2023-02-21 00:00'), to: toMs('2023-07-29 00:00'), color: alpha(C.warn, 0.08), label: 'data gap', labelColor: C.warn, labelY: 30 },        ] },
+          ...((R.meta.excluded_days['2023'] || 0) > 20 ? [{ from: toMs('2023-02-21 00:00'), to: toMs('2023-07-29 00:00'), color: alpha(C.warn, 0.08), label: 'data gap', labelColor: C.warn, labelY: 30 }] : []),
+          ...(end > toMs('2026-11-26 00:00') ? [{ from: toMs('2026-11-26 00:00'), to: end, color: alpha(C.accent, 0.14), label: 'AFTER VIDEO', labelColor: C.accent, labelY: 30 }] : []),
+        ] },
         tooltip: { callbacks: {
           title: items => niceDate(new Date(items[0].parsed.x).toISOString()),
           label: it => `${it.raw.label || it.dataset.label}: ${fmtR(it.parsed.y)}`,
@@ -252,6 +276,7 @@ const FAMILY_META = {
   er: ['Efficiency-ratio period', 'The ER threshold stays at 0.40.'],
   breakeven: ['Breakeven stop', 'Move the stop to the entry price once the trade is this many R in profit (checked on M5 closes).'],
   ablation: ['Remove one piece at a time', 'Each row is a complete system, so holding times and later signals change too.'],
+  history: ['Missing history (our gap workaround)', 'The noise band averages 14 earlier sessions at the same clock time. Read literally, one missing 5-minute slot in any of them (a feed hole, or the March 2020 circuit-breaker halts) blocks that clock time for 14 sessions. The base run averages the last 14 sessions that have the slot; the strict row is the literal rule.'],
   noise: ['Noise band lookback and width', 'The video reports nine combinations ranging +134R to +181R without naming them; ours are lookback 10/14/20 sessions × band width ×0.8/1.0/1.2.'],
 };
 function hbar(v, claim, lo, hi) {
@@ -370,6 +395,31 @@ function renderLuck() {
   $('#rhist-help').textContent = `Win rate ${pct(P.win_rate)}, average win ${fmt(P.avg_win)}R, average loss ${fmt(P.avg_loss)}R (2020–2025). Most trades lose up to 1R; the profit comes from the right tail (largest single trade ${fmtR(maxR, 2)}). The last bar collects everything from +7.75R up.`;
 }
 
+/* ---------- the 3,750-setting search ---------- */
+const setting = c => `EMA ${c.ema} · ${c.breakout}-bar · ER ${c.er_min.toFixed(2)} · stop ${c.stop_atr}× · trail ${c.trail_atr}× ATR${c.use_noise ? '' : ' · no band'}`;
+function renderSearch() {
+  const S = R.search, CS = R.claims.search;
+  if (!S) { $('#srch-help').textContent = 'Not in these results: run python verify.py.'; return; }
+  const sel = S.selection, g = S.grid;
+  $('#srch-sub').textContent = `${S.n.toLocaleString()} full backtests`;
+  $('#srch-help').innerHTML = `The PDF names what it searched (EMA, breakout, ER threshold, initial stop, trail, noise band on or off) and the count, not the values. Our grid: EMA ${g.ema.join('/')} × breakout ${g.breakout.join('/')} × ER ${g.er_min.join('/')} × stop ${g.stop_atr.join('/')} × trail ${g.trail_atr.join('/')} × band on/off = ${S.n.toLocaleString()}; the video’s 243-setting neighbourhood sits exactly inside it. The selection rule is the PDF’s: on 2020–2023, pick the setting whose neighbours have the best lower-quartile daily Sharpe.`;
+  $('#srch-chips').innerHTML = [
+    `Rule picks on 2020–23 <b>${sel.picked_is_frozen ? 'the video’s setting' : esc(setting(sel.picked))}</b>${sel.picked_is_frozen ? '' : ` <span>(video’s setting ranks ${sel.frozen_rank})</span>`}`,
+    ...(sel.picked_is_frozen ? [] : [`Pick earns <b>${fmtR(sel.picked_val_r)}</b> 2024–25 and <b>${fmtR(sel.picked_oos_r)}</b> 2026`]),
+    `Overfitting probability, CSCV <b>${pct(S.pbo_sel.pbo)}</b> <span>(video ${pct(CS.pbo)} · 2020–25: ${pct(S.pbo_dev.pbo)})</span>`,
+    `Losing settings 2024–25 <b>${S.losing_val} of ${S.n.toLocaleString()}</b> <span>(video ${CS.losing_val})</span>`,
+    `Sharpe, video’s setting 2020–23 <b>${fmt(S.frozen_sharpe_annual)}</b> <span>(best of grid ${fmt(S.best_sharpe_annual)}, annualised)</span>`,
+  ].map(x => `<div class="chip">${x}</div>`).join('');
+  $('#wf').innerHTML = `<thead><tr><th>Year</th><th>Setting picked</th><th class="r">Ours</th><th class="r">Video</th><th class="r">Video’s setting</th></tr></thead><tbody>`
+    + S.walk_forward.map(w => `<tr><td>${w.year}</td><td class="wrap bt-soft">${w.is_frozen ? 'the video’s setting' : esc(setting(w.picked))}</td>
+      <td class="r ${cls(w.net_r)}">${fmtR(w.net_r)}</td><td class="r bt-soft">${fmtR(CS.walk_forward[w.year])}</td><td class="r ${cls(w.frozen_r)}">${fmtR(w.frozen_r)}</td></tr>`).join('')
+    + `<tr class="base"><td>Sum</td><td></td><td class="r ${cls(S.walk_forward.reduce((a, w) => a + w.net_r, 0))}">${fmtR(S.walk_forward.reduce((a, w) => a + w.net_r, 0))}</td>
+      <td class="r bt-soft">${fmtR(Object.values(CS.walk_forward).reduce((a, b) => a + b, 0))}</td><td class="r">${fmtR(S.walk_forward.reduce((a, w) => a + w.frozen_r, 0))}</td></tr></tbody>`;
+  $('#dsr').innerHTML = `<thead><tr><th>Effective trials N</th><th class="r">Deflated Sharpe</th></tr></thead><tbody>`
+    + S.dsr.map(x => `<tr><td>${x.trials.toLocaleString()}</td><td class="r ${x.p >= 0.95 ? 'bt-positive' : x.p < 0.5 ? 'bt-negative' : ''}">${pct(x.p)}</td></tr>`).join('')
+    + `<tr><td class="bt-soft">Video, unknown N</td><td class="r bt-soft">${pct(CS.dsr_lo)} to ${pct(CS.dsr_hi)}</td></tr></tbody>`;
+}
+
 /* ---------- trades ---------- */
 const PAGE = 20;
 let tradePage = 0, tradeRows = [], selectedDay = null;
@@ -463,17 +513,26 @@ async function loadDay(day) {
 }
 
 /* ---------- rules & data ---------- */
+function gapNote(m) {
+  const s = m.sources || {}, n = (s.dukascopy_sessions || []).length, gaps = (s.histdata_gap_sessions || []).length;
+  if (!n) return '<strong>Gap days:</strong> fetch_data.py replaces each session HistData cannot trade with its UTC day from Dukascopy USATECHIDXUSD bid minute bars, the same quotes bar for bar. These results do not include that fill.';
+  const gapSet = new Set(s.histdata_gap_sessions), fixed = s.dukascopy_sessions.filter(d => gapSet.has(d)).length;
+  return `<strong>Gap days, filled:</strong> HistData is missing hours on ${gaps} full sessions (most of Feb to Jul 2023) and stops at ${niceDate(s.histdata_last_bar)}. fetch_data.py replaced ${fixed} of those gap sessions${n - fixed ? ` and the ${n - fixed} sessions from its last day on` : ''} with their UTC days from Dukascopy USATECHIDXUSD bid minute bars. HistData’s NAS100 bars are Dukascopy’s quotes: on every day compared, each bar matches.`
+    + ((s.tick_sessions || []).length ? ` ${s.tick_sessions.length} of the ${n} were built from Dukascopy’s ticks as published on Hugging Face (CarlosSilva1/ustech-ticks, CC-BY-4.0). Their minute bars match HistData on all 280,723 cash-hour minutes of its whole sessions from January 2023 to May 2026, and Dukascopy’s candles on 99.99% of bars.` : '')
+    + ((s.dukascopy_short_sessions || []).length ? ` ${s.dukascopy_short_sessions.length} gap sessions are short in Dukascopy too and stay untraded (four are the March 2020 circuit-breaker halts).` : '')
+    + ((s.pending_dukascopy || []).length ? ` ${s.pending_dukascopy.length} UTC days are not fetched yet, including every day after ${niceDate(s.histdata_last_bar)}: Dukascopy throttles its free feed to about a day a minute, so they are listed under pending_dukascopy in data/sources.json, and running fetch_data.py again fetches them.` : '');
+}
 function renderRules() {
   const m = R.meta, ex = m.excluded_days;
   $('#rules-data-sub').textContent = `${niceDate(m.first_bar)} → ${niceDate(m.last_bar)}`;
   const months = Object.keys(m.spread_samples).sort();
   $('#data-notes').innerHTML = [
     `<strong>Source:</strong> HistData.com NSXUSD (NAS100 CFD) one-minute <b>bid</b> bars, converted here to New York time. HistData stamps UTC−5, but UTC−4 while Europe is on summer time; bar for bar, its prices and clock then match Dukascopy’s UTC feed exactly. The self-check requires the 09:30 volatility spike on the 09:30 bar in every month.`,
-    `<strong>Gap days:</strong> fetch_data.py can replace each session HistData cannot trade (most of Feb to Jul 2023) with its UTC day from Dukascopy USATECHIDXUSD bid minute bars, the same quotes bar for bar. These results do not include that fill yet.`,
+    gapNote(m),
     `<strong>Different feed from the video:</strong> the viewer simulated FTMO bid/ask minute quotes, and the YouTuber re-tested on Nasdaq futures. HistData is a third, independent source, which is the test the viewer asked for.`,
     `<strong>Ask side:</strong> HistData minute bars are bid-only, so ask = bid + the median spread for that year and 5-minute slot, measured from HistData’s own tick files (${months.map(k => MONTHS[Number(k.slice(4)) - 1] + ' ' + k.slice(0, 4)).join(', ')}).`,
-    `<strong>Sessions not traded:</strong> any full NYSE session missing more than 5 of its 390 cash minutes (${Object.entries(ex).map(([y, v]) => `${y}: ${v}`).join(', ')}).`,
-    `<strong>End date:</strong> the newest published data ends ${niceDate(m.last_bar)}; the video’s out-of-sample runs to 25 Nov 2026.`,
+    `<strong>Sessions not traded:</strong> any full NYSE session missing more than 5 of its 390 cash minutes in both feeds (${exList(ex) || 'none'}).`,
+    `<strong>End date:</strong> data ends ${niceDate(m.last_bar)}. 2026 out of sample is measured to 25 Nov, like the video; the sessions after it are reported separately as data nobody had seen when the PDF was written.`,
     `<strong>Fill model:</strong> one-minute bars, as in the video. Stops fill at the stop price, or at the bar’s open if price gaps through it, minus 0.25 pt. Time exits use the 15:55 bar’s open. Drawdown is marked at minute closes.`,
     `<strong>Not re-run:</strong> the original 3,750-configuration search and its CSCV / deflated-Sharpe diagnostics. We test the frozen rules, their neighbourhood and the luck controls.`,
   ].map(x => `<li>${x}</li>`).join('');
@@ -522,5 +581,5 @@ function initTabs() {
     return;
   }
   renderHeader(); initForm(); renderMetrics(); renderBottomLine(); renderChecks(); renderPeriods(); renderVerdictCharts();
-  renderNeighborhood(); renderFamilies(); renderLuck(); initTrades(); renderRules(); initTabs();
+  renderNeighborhood(); renderFamilies(); renderLuck(); renderSearch(); initTrades(); renderRules(); initTabs();
 })();

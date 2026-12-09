@@ -2,3 +2,4 @@ pandas>=2.2
 numpy>=1.26
 requests>=2.31
 pandas_market_calendars>=4.4
+pyarrow>=14  # only to read the optional Hugging Face ticks in data/raw/ustech-ticks/

@@ -13,11 +13,14 @@ import numpy as np
 import pandas as pd
 
 import backtest as bt
+import search
 from backtest import Params
 
 OUT = Path(__file__).parent / "results" / "results.json"
 PERIODS = {"sel": ("2020-01-01", "2023-12-31"), "val": ("2024-01-01", "2025-12-31"),
-           "dev": ("2020-01-01", "2025-12-31"), "oos": ("2026-01-01", "2026-11-25")}
+           "dev": ("2020-01-01", "2025-12-31"), "oos": ("2026-01-01", "2026-11-25"),
+           "post": ("2026-11-26", "2026-12-31")}  # after the video's last day: data nobody had seen
+SOURCES = Path(__file__).parent / "data" / "sources.json"
 
 # Everything the viewer's PDF (and the video) claimed, so the UI can put it beside our number.
 CLAIMS = {
@@ -29,6 +32,8 @@ CLAIMS = {
     "random": dict(median=37.92, p5=-26.13, p95=99.01, n_ge=1, n=200),
     "bootstrap": dict(lo=0.075, hi=0.251),
     "neighborhood": dict(profitable_sel=243, profitable_val=243, weakest_sel=80.14, weakest_val=18.38),
+    "search": dict(n=3750, walk_forward={2022: 30.95, 2023: 25.69, 2024: 39.75, 2025: 5.73}, pbo=0.343,
+                   dsr_lo=0.697, dsr_hi=0.999, losing_val=47, profitable_2025="about two-thirds"),
     "youtuber_futures": dict(trail=197, session_exit=270, slip_1pt=157, random_beaten="100 of 100",
                              without_top5=-48, loss_streak=12, dd_days=304),
 }
@@ -67,6 +72,8 @@ FAMILIES = {
                   dict(net_r=193.18, pf=1.153, max_dd=30.46))],
     "noise": [(f"Lookback {lb}, width x{w}", dict(noise_lookback=lb, noise_width=w), None)
               for lb in (10, 14, 20) for w in (0.8, 1.0, 1.2)],
+    "history": [("Last 14 sessions that have the slot (base)", {}, None),
+                ("Strict: skip if any of the 14 lacks it", dict(strict_history=True), None)],
 }
 NEIGHBORS = dict(ema=(12, 16, 20), breakout=(6, 8, 10), er_min=(0.30, 0.40, 0.50), stop_atr=(1.5, 2.0, 2.5),
                  trail_atr=(3.0, 3.5, 4.0))
@@ -178,6 +185,21 @@ def build_checks(R: dict) -> list:
              claimed="+222.4R plain exit vs +154.3R trail", ours=f"{notrail:+.1f}R plain exit vs {trail:+.1f}R trail",
              status="confirmed" if notrail > trail else "failed"),
     ]
+    S, CS = R["search"], C["search"]
+    wf, wf_c = [w["net_r"] for w in S["walk_forward"]], list(CS["walk_forward"].values())
+    dsr = [x["p"] for x in S["dsr"]]
+    checks += [
+        dict(claim="Anchored walk-forward 2022–2025: every year positive",
+             claimed=" · ".join(f"{v:+.1f}R" for v in wf_c) + f" (sum {sum(wf_c):+.1f}R)",
+             ours=" · ".join(f"{v:+.1f}R" for v in wf) + f" (sum {sum(wf):+.1f}R)",
+             status=status(sum(wf), sum(wf_c)) if all(v > 0 for v in wf) else
+             ("partial" if sum(wf) > 0 else "failed")),
+        dict(claim="Overfitting probability of the max-Sharpe grid pick (CSCV) below 50%", claimed=f"{CS['pbo']:.1%}",
+             ours=f"{S['pbo_sel']['pbo']:.1%}", status="confirmed" if S["pbo_sel"]["pbo"] < 0.5 else "failed"),
+        dict(claim="Deflated Sharpe probability above 50% at every trial count",
+             claimed=f"{CS['dsr_lo']:.1%} to {CS['dsr_hi']:.1%}", ours=f"{min(dsr):.1%} to {max(dsr):.1%}",
+             status="confirmed" if min(dsr) >= 0.5 else ("partial" if max(dsr) >= 0.5 else "failed")),
+    ]
     return checks
 
 
@@ -229,9 +251,15 @@ def main() -> None:
     rnd = np.array([results[("rnd", s)]["dev"]["net_r"] for s in range(N_RANDOM)])
     dev_df = base_df[base_df.entry_t < "2026-01-01"]
 
+    print("3,750-configuration search ...", flush=True)
+    srch = search.run_search()
+    sources = json.loads(SOURCES.read_text()) if SOURCES.exists() else {}
     R = dict(
         meta=dict(generated=time.strftime("%Y-%m-%d %H:%M"),
-                  data="HistData.com NSXUSD (NAS100 CFD) 1-minute bid bars, converted to New York time",
+                  data="HistData.com NSXUSD (NAS100 CFD) 1-minute bid bars, converted to New York time; "
+                       "Dukascopy USATECHIDXUSD bid bars (the same quotes) for the sessions HistData lacks, "
+                       "built from Dukascopy's ticks on Hugging Face (CarlosSilva1/ustech-ticks) where downloaded",
+                  sources=sources,
                   first_bar=str(pd.Timestamp(bt.load()["t1"][0], unit="m")),
                   last_bar=str(pd.Timestamp(bt.load()["t1"][-1], unit="m")),
                   spread_samples=json.loads(bt.SPREAD_FILE.read_text()),
@@ -255,6 +283,7 @@ def main() -> None:
                     p5=float(np.percentile(rnd, 5)), p95=float(np.percentile(rnd, 95)),
                     n_ge=int((rnd >= strat_dev).sum()), n=N_RANDOM),
         bootstrap=weekly_bootstrap(dev_df),
+        search=srch,
     )
     R["checks"] = build_checks(R)
     R["meta"]["runtime_s"] = round(time.time() - t0, 1)

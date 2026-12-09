@@ -174,7 +174,7 @@ def main(port: int = 8765, *, scan_ports: bool = True, open_browser: bool = True
     has_data = bt.M1_FILE.exists()
     stale = RESULTS.exists() and RESULTS.stat().st_mtime < (ROOT / "backtest.py").stat().st_mtime
     if has_data and (not RESULTS.exists() or stale):
-        print("Running the verification suite first (about 15 seconds) ...")
+        print("Running the verification suite first (about 3 minutes) ...")
         verify.main()
     elif not RESULTS.exists():
         sys.exit("No results and no market data. Run  python fetch_data.py  first.")

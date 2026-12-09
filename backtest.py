@@ -51,6 +51,7 @@ class Params:
     use_noise: bool = True
     use_er: bool = True
     use_ema: bool = True
+    strict_history: bool = False  # True: skip a slot if any of the 14 sessions lacks it (PDF-literal on a gappy feed)
     window_start: str = "09:40"
     window_end: str = "15:00"
     exit_time: str = "15:55"
@@ -132,8 +133,7 @@ SPREAD_FILE = ROOT / "data" / "spread_samples.json"
 
 def spread_profiles() -> dict[int, np.ndarray]:
     """Median spread per 5-minute bucket of the cash session (09:30..15:55), measured from one
-    month of HistData bid/ask ticks per year. The open is far wider than midday, so one number
-    per year would understate the cost of the 09:40 entries."""
+    month of HistData bid/ask ticks per year. On the corrected clock it is nearly flat through the session."""
     samples = json.loads(SPREAD_FILE.read_text())
     by_year = {int(k[:4]): np.asarray(v["profile_5min"]) for k, v in samples.items()}
     years = sorted(by_year)
@@ -165,10 +165,16 @@ def indicators(d: dict, p: Params) -> dict:
                 atr=atr, er=er, hh=hh, ll=ll)
 
 
-def noise_m(d: dict, lookback: int) -> np.ndarray:
-    """Mean of the previous `lookback` sessions' moves at each clock slot (NaN if any is missing)."""
+def noise_m(d: dict, lookback: int, strict: bool = False) -> np.ndarray:
+    """Mean of the previous `lookback` sessions' moves at each clock slot.
+    strict: NaN if any of those sessions is missing the slot. Otherwise the last `lookback` sessions that have it,
+    so one hole in the feed (or an exchange halt) does not block that clock time for the next 14 sessions."""
     mv = pd.DataFrame(d["move"])
-    return mv.rolling(lookback, min_periods=lookback).mean().shift(1).values
+    if strict:
+        return mv.rolling(lookback, min_periods=lookback).mean().shift(1).values
+    # shortcut: no limit on how far back the last `lookback` valid sessions reach; fine once gaps are filled
+    return np.column_stack([mv[j].dropna().rolling(lookback).mean().reindex(mv.index).ffill().shift(1).values
+                            for j in mv])
 
 
 # ---------------------------------------------------------------- simulation
@@ -181,7 +187,7 @@ def run(p: Params, start: str = "2020-01-01", end: str = "2026-12-31", keep_path
 
     J, Jc = d["J"], d["J"].clip(min=0)
     close = np.where(J >= 0, d["c5"][Jc], np.nan)
-    m = noise_m(d, p.noise_lookback) * p.noise_width
+    m = noise_m(d, p.noise_lookback, p.strict_history) * p.noise_width
     O, P = d["O"][:, None], d["P"][:, None]
     upper, lower = np.fmax(O, P) * (1 + m), np.fmin(O, P) * (1 - m)
     if not p.use_noise:  # without the band, a missing history no longer blocks anything

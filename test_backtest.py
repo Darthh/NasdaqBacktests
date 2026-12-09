@@ -24,10 +24,16 @@ def naive_signal(m1: pd.DataFrame, sessions: pd.DatetimeIndex, T: pd.Timestamp) 
     tr = [max(h[i] - lo[i], abs(h[i] - c[i - 1]), abs(lo[i] - c[i - 1])) for i in range(1, len(c))]
     er = abs(c[-1] - c[-21]) / sum(abs(c[i] - c[i - 1]) for i in range(len(c) - 20, len(c)))
     day = T.normalize()
-    prev = [s for s in sessions if s < day][-14:]
+    prev = [s for s in sessions if s < day]
     clock = T - day
-    moves = [abs(m1.loc[s + clock - pd.Timedelta(minutes=1), "close"] / m1.loc[s + pd.Timedelta(hours=9, minutes=30), "open"] - 1)
-             for s in prev]
+    moves = []  # the last 14 earlier sessions that have both the 09:30 open and this 5-minute slot
+    for s in reversed(prev):
+        o = m1["open"].get(s + pd.Timedelta(hours=9, minutes=30))
+        bucket = m1.loc[s + clock - pd.Timedelta(minutes=5): s + clock - pd.Timedelta(minutes=1), "close"]
+        if o is not None and len(bucket):
+            moves.append(abs(bucket.iloc[-1] / o - 1))
+        if len(moves) == 14:
+            break
     O = m1.loc[day + pd.Timedelta(hours=9, minutes=30), "open"]
     P = m1.loc[prev[-1] + pd.Timedelta(hours=15, minutes=59), "close"]
     mm = float(np.mean(moves))
@@ -54,6 +60,9 @@ def main():
     ex = df["exit_t"].dt.hour * 60 + df["exit_t"].dt.minute
     assert (ex[df.reason == "time"] == 15 * 60 + 55).all(), "time exit not at 15:55"
     assert (df["r"] >= -1.6).all(), "a loss far beyond 1R"
+    strict, tolerant = bt.noise_m(d, 14, True), bt.noise_m(d, 14, False)
+    both = ~np.isnan(strict)
+    assert np.allclose(strict[both], tolerant[both]), "gap-tolerant noise band differs where no history is missing"
 
     # clock: in every month with 5+ traded sessions, the 09:30 bar must be wider than the 08:30 and 10:30 bars
     # (medians; one session can be an 08:30 news day)
@@ -63,6 +72,17 @@ def main():
     clock = clock[clock.index.map(pd.Series(traded.to_period("M")).value_counts()) >= 5]
     late = clock.index[clock[570] <= clock[[510, 630]].max(axis=1)]
     assert late.empty, f"the cash-open spike is not on the 09:30 bar in {list(map(str, late))}"
+
+    # Hugging Face ticks, if downloaded: on a day also fetched from Dukascopy, their minute bars must be its candles
+    import fetch_data as fd
+    day = next((pd.Timestamp(f.stem[-8:]) for f in sorted(fd.RAW.glob("dukascopy/*.bi5")) if f.stat().st_size
+                and pd.Timestamp(f.stem[-8:]).dayofweek < 5 and fd.tick_month(int(f.stem[-8:-4]), int(f.stem[-4:-2])) is not None), None)
+    if day is not None:
+        lo, hi = fd.ny_bounds(day)
+        t = fd.tick_month(day.year, day.month)
+        j = fd.dukascopy_day(day).join(t[(t.index >= lo) & (t.index < hi)], rsuffix="_t", how="inner")
+        same = np.isclose(j[["open", "high", "low", "close"]].values, j[["open_t", "high_t", "low_t", "close_t"]].values, atol=1e-3)
+        assert len(j) > 1000 and same.all(axis=1).mean() > 0.99, f"{day:%Y-%m-%d}: tick bars differ from Dukascopy's candles"
 
     # independent recomputation of 25 random trades
     rng = np.random.default_rng(0)
