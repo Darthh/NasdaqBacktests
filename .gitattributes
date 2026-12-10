@@ -1,0 +1,2 @@
+# Market-data history: check out exactly as stored, on every platform
+data/history/** -text

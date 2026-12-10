@@ -348,7 +348,33 @@ Without downloaded market data, the dashboard shows the committed results; the t
 | Untraded | A full session missing more than 5 of its 390 cash minutes is not traded: 2020: 4, 2023: 2, 2024: 3, 2025: 3, 2026: 4. All 16 are short in both feeds, among them the 9, 12, 16 and 18 March 2020 circuit-breaker halts. |
 | End date | HistData stops at 13 Nov 2026; Dukascopy carries the data to 29 Nov 2026, past the video’s last day (25 Nov), so the 2026 out-of-sample period is complete. No full session follows it yet: 26 Nov is Thanksgiving, 27 Nov a half day, and 30 Nov on is [pending](#pending-days). |
 | Record | [`data/sources.json`](data/sources.json) lists every filled session, which came from the ticks, which are short in both feeds and which UTC days are pending. |
-| Not included | Market data is not redistributed. `fetch_data.py` downloads it from HistData (about 40 MB of zips) and Dukascopy (about 17 KB per day); the tick files are downloaded separately. Use them under each provider’s terms; the tick dataset’s CC BY 4.0 licence asks for the credit given here. |
+| History | [`data/history/`](data/history) holds the same NAS100 and QQQ data, one file per month, so you can test on the same data points without downloading anything. See [Data history in this repository](#data-history-in-this-repository). |
+| Downloads | `fetch_data.py` downloads the data afresh from HistData (about 40 MB of zips) and Dukascopy (about 17 KB per day); the tick files are downloaded separately. Its downloads (`data/raw/`) and pickles are not committed. Use them under each provider’s terms; the tick dataset’s CC BY 4.0 licence asks for the credit given here. |
+
+### Data history in this repository
+
+[`data/history/`](data/history) is a copy of the NAS100 and QQQ part of [Nasdaq-QQQ-Options-Data](https://github.com/Darthh/Nasdaq-QQQ-Options-Data) as of 9 Dec 2026: 654 files, 265 MB, one file per month in a folder per year. From January 2019 its NAS100 series is the series behind the published results, bar for bar (2,699,593 bars, to 29 Nov 2026).
+
+| Folder | One file per month | Months |
+| --- | --- | --- |
+| `nasdaq100/nas100-m1/YYYY/` | `nas100_m1_YYYY-MM.parquet`: the series this project tests. HistData bid bars in New York time (no time zone attached), gap sessions filled from Dukascopy; columns `open high low close` | Jan 2016 – Nov 2026 (to the 29th), 3.7 M bars |
+| `nasdaq100/histdata-m1/YYYY/` | `NSXUSD_YYYYMM.zip`: HistData’s NAS100 one-minute bid bars as downloaded, and each year’s gap report (`.txt`) | Jan 2016 – Nov 2026 (to the 13th) |
+| `nasdaq100/dukascopy-m1/YYYY/MM/` | `USATECHIDXUSD_YYYYMMDD.bi5`: Dukascopy minute candles for the 112 UTC days used to fill gaps | Mar 2016 – Nov 2026 |
+| `nasdaq100/sources_2016-2018.json` | The 2016–2018 sessions taken from Dukascopy (2019 on: [`data/sources.json`](data/sources.json)) | |
+| `qqq/qqq-m1/YYYY/` | `qqq_m1_YYYY-MM.parquet`: QQQ one-minute bars, the NAS100 bars scaled by the previous close ratio, then real Yahoo bars from 13 Nov 2026 | Jan 2016 – Dec 2026 (to the 8th) |
+| `qqq/yahoo-m1/YYYY/` | `qqq_1m_yahoo_YYYY-MM.parquet`: real Yahoo QQQ one-minute bars, pre-market to after-hours | 13 Nov – 8 Dec 2026 |
+| `qqq/daily/YYYY/` | `qqq_daily_YYYY-MM.csv`: QQQ close, VXN, NAS100 close and their ratio per day | Dec 2015 – Dec 2026 |
+| `qqq/vol_profile.json`, `qqq/sources.json` | [OptionsBacktests](https://github.com/Darthh/OptionsBacktests)’ intraday volatility profile and coverage log | |
+
+To test on it instead of running `fetch_data.py` (needs `pyarrow`):
+
+```sh
+python -c "import glob, pandas as pd; pd.concat(map(pd.read_parquet, sorted(glob.glob('data/history/nasdaq100/nas100-m1/*/*.parquet')))).loc['2019':].to_pickle('data/nas100_m1.pkl')"
+```
+
+This writes `data/nas100_m1.pkl` from January 2019, as the published results use it. The 2016–2018 months were added later: HistData stamps them in New York time, and before 2019 HistData and Dukascopy sit 1–2 points apart, so a filled session can show a step where the two join (details in the data repository’s [2016 to 2018](https://github.com/Darthh/Nasdaq-QQQ-Options-Data#2016-to-2018) notes). This project does not use the QQQ data; it is here for anyone who wants the same QQQ points. The QQQ option chains and the 2.3 GB of tick files stay in the data repository.
+
+The files keep their sources’ terms, not this repository’s MIT licence: HistData’s free-download terms, Dukascopy’s terms and Yahoo Finance’s terms. If you hold rights to any of them and want them removed, open an issue.
 
 ### Pending days
 
@@ -397,6 +423,7 @@ So HistData’s stamps follow European daylight saving: they are London clock ti
 ├── fetch_spreads.py        # HistData ticks → data/spread_samples.json
 ├── test_backtest.py        # Independent re-derivation of 25 trades + invariants
 ├── data/
+│   ├── history/            # NAS100 and QQQ data, one file per month (see Data history)
 │   ├── sources.json        # Where each filled session came from; short and pending days (committed)
 │   └── spread_samples.json # Measured spread profiles (committed); *.pkl and raw/ are ignored
 ├── results/
@@ -437,7 +464,8 @@ To check a fresh checkout, append `/results.json` to the printed URL. It should 
 ### Reproduce everything
 
 ```sh
-python fetch_data.py      # HistData, then Dukascopy for the gap days (see below)
+python fetch_data.py      # HistData, then Dukascopy for the gap days (see below),
+                          # or build the same file from data/history/ in a second
 python fetch_spreads.py   # optional: fill in missing spread profiles
 python test_backtest.py   # self-check
 python verify.py          # 4,235 backtests; 803 s here on 12 processes
@@ -501,6 +529,6 @@ The repository includes the spread profiles used in the published results. `fetc
 
 ## Contributing and license
 
-Keep changes focused and reproducible: run `python test_backtest.py` and `python verify.py`, and commit the updated `results/results.json` and `data/sources.json` with any engine or data change. When a rule interpretation is ambiguous, document the choice in [`backtest.py`](backtest.py) and in the dashboard’s Rules tab. Do not commit market data, the source video or screenshots of the viewer’s PDF.
+Keep changes focused and reproducible: run `python test_backtest.py` and `python verify.py`, and commit the updated `results/results.json` and `data/sources.json` with any engine or data change. When a rule interpretation is ambiguous, document the choice in [`backtest.py`](backtest.py) and in the dashboard’s Rules tab. Do not commit downloaded market data outside `data/history/`, the source video or screenshots of the viewer’s PDF.
 
-Code is distributed under the [MIT License](LICENSE). Chart.js is MIT-licensed; the Inter font is distributed under the [SIL Open Font License](ui/Inter-LICENSE.txt). The dashboard’s look follows [FearGreedFlow](https://feargreedflow.com). Third-party names and marks belong to their respective owners. Nothing here is financial advice.
+Code is distributed under the [MIT License](LICENSE). The data in `data/history/` keeps its sources’ terms ([Data history](#data-history-in-this-repository)). Chart.js is MIT-licensed; the Inter font is distributed under the [SIL Open Font License](ui/Inter-LICENSE.txt). The dashboard’s look follows [FearGreedFlow](https://feargreedflow.com). Third-party names and marks belong to their respective owners. Nothing here is financial advice.
