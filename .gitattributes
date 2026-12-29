@@ -1,2 +1,6 @@
 # Market-data history: check out exactly as stored, on every platform
 data/history/** -text
+
+ui/app.ts text eol=lf
+ui/app.js text eol=lf linguist-generated=true
+ui/chart.umd.min.js linguist-vendored=true

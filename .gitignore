@@ -7,6 +7,7 @@ data/raw/
 pg*.png
 
 # Local tooling
+node_modules/
 __pycache__/
 *.pyc
 .claude/
