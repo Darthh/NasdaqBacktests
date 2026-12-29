@@ -431,7 +431,9 @@ So HistData’s stamps follow European daylight saving: they are London clock ti
 ├── ui/
 │   ├── index.html          # Dashboard layout
 │   ├── style.css           # FearGreedFlow dark tokens and panels
-│   ├── app.js              # Charts, tables, variant runner, session charts
+│   ├── app.ts              # Charts, tables, variant runner, session charts
+│   ├── dashboard.d.ts      # Results and API types
+│   ├── app.js              # Compiled dashboard for the browser
 │   ├── chart.umd.min.js    # Chart.js 4.5.1 (MIT)
 │   ├── Inter.woff2         # Inter font
 │   └── Inter-LICENSE.txt   # SIL Open Font License for Inter
@@ -446,7 +448,7 @@ So HistData’s stamps follow European daylight saving: they are London clock ti
 
 - Python **3.10 or newer**.
 - `pandas`, `numpy`, `requests`, `pandas_market_calendars`, and `pyarrow` for the optional tick files (see [`requirements.txt`](requirements.txt)).
-- A modern browser. No Node.js, build step or API keys.
+- A modern browser. Running the dashboard requires no Node.js, build step or API keys.
 
 ### Look at the results
 
@@ -460,6 +462,18 @@ python app.py
 The dashboard opens with the committed results. To start it without opening a browser, run `python app.py --no-browser`. The terminal prints the local URL, including the port the server selected. Open that URL from the same machine and stop the server with Ctrl+C. For a fixed local address, run `python app.py --port 9000 --no-browser` and open `http://127.0.0.1:9000`.
 
 To check a fresh checkout, append `/results.json` to the printed URL. It should return the bundled results before you download market data. Variant runs and session charts need the data from the next step.
+
+### Edit the dashboard
+
+Edit [ui/app.ts](ui/app.ts). The types in [ui/dashboard.d.ts](ui/dashboard.d.ts) describe the results from `verify.py` and the responses from `app.py`. With Node.js and npm installed, run these commands from the repository root.
+
+```sh
+npm ci           # install the compiler and matching Chart.js types
+npm test         # type-check without writing files
+npm run build    # generate ui/app.js
+```
+
+Commit the generated `ui/app.js` with source changes so the dashboard still runs with Python alone. Keep the Chart.js version in `package.json` aligned with the bundled `ui/chart.umd.min.js`.
 
 ### Reproduce everything
 
